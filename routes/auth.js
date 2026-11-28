@@ -43,4 +43,10 @@ router.get("/reset/:token", ResetPassword.RenderResetForm);
 // RESET PASSWORD POST HANDLER
 router.post("/reset/:token", ResetPassword.ResetPasswordLogic);
 
+// FORGOT PIN & RESET PIN ROUTES
+router.get("/u/forgot-pin", ForgotPassword.PinResetForm);
+router.post("/u/forgot-pin", ForgotPassword.PinResetLogic);
+router.get("/reset-pin/:token", ResetPassword.RenderResetPinForm);
+router.post("/reset-pin/:token", ResetPassword.ResetPinLogic);
+
 module.exports = router;

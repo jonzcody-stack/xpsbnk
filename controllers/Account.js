@@ -3,11 +3,14 @@ const User = require("../models/user");
 const cloudinary = require("../utils/cloudinary");
 const { sendEmail, successfulResetMessage, pinChangedMessage } = require("../utils/email");
 const { sanitizeText, isValidEmail } = require("../utils/helpers");
+const { syncApprovedCard } = require("./Card");
 
 exports.RenderDashboardView = async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
     if (!user) return res.redirect("/u/signin");
+
+    await syncApprovedCard(user);
 
     let changed = false;
     if (Array.isArray(user.deposits)) {
@@ -55,7 +58,7 @@ exports.RenderDashboardView = async (req, res) => {
     if (changed) {
       await user.save();
       req.user = user;
-      res.locals.currentUser = user;
+      if (res.locals) res.locals.currentUser = user;
     }
 
     return res.render("account/dashboard");

@@ -177,8 +177,19 @@ async function sendEmail({ to, subject, html, text = "" }) {
     ]);
 
     if (result && result.error) {
+      const msg = result.error.message || "Resend delivery failed";
+      const match = msg.match(/your own email address \(([^)]+)\)/i);
+      if (result.error.statusCode === 403 && result.error.name === "validation_error") {
+        console.warn(`[XPSBank Email Notice] Resend testing mode only permits sending to ${match ? match[1] : "your Resend account email"}. Verify a domain at resend.com/domains to email "${recipients.join(", ")}".`);
+        return {
+          ok: false,
+          unverifiedDomain: true,
+          allowedTestEmail: match ? match[1] : null,
+          error: msg,
+        };
+      }
       console.error("[XPSBank Email Error]", result.error);
-      return { ok: false, error: result.error.message || "Resend delivery failed" };
+      return { ok: false, error: msg };
     }
     return { ok: true, id: result?.data?.id || null };
   } catch (err) {
@@ -382,26 +393,26 @@ EmailObj.withdrawalMessageAdmin = (fullName, email, amount, method = "Bank", des
 
 EmailObj.cardRequestMessage = (firstName, brand = "Visa", maskedLast4 = "****") =>
   renderEmailLayout({
-    preheader: `Your XPSBank ${brand} virtual card is now active.`,
-    badge: "VIRTUAL CARD",
-    title: `Your ${brand} Virtual Card is Active`,
+    preheader: `Your XPSBank ${brand} virtual card request is pending approval.`,
+    badge: "CARD REQUEST",
+    title: `${brand.toUpperCase()} Virtual Card Request Received`,
     greeting: `Hey ${firstName},`,
-    bodyHtml: `<p style="margin:0 0 12px;">Your new <strong>XPSBank ${escapeHtml(brand)}</strong> virtual card has been issued and is ready for online payments.</p>`,
+    bodyHtml: `<p style="margin:0 0 12px;">Your request for an <strong>XPSBank ${escapeHtml(brand.toUpperCase())}</strong> virtual card has been received and is awaiting administrator approval. Once approved, your card will become active in your dashboard.</p>`,
     details: [
       { label: "Network", value: brand.toUpperCase() },
       { label: "Card Ending", value: `•••• ${maskedLast4}` },
-      { label: "Status", value: "Active" },
-      { label: "Issued At", value: new Date().toUTCString() },
+      { label: "Status", value: "Pending Admin Approval" },
+      { label: "Requested At", value: new Date().toUTCString() },
     ],
   });
 
 EmailObj.cardRequestMessageAdmin = (firstName, email, brand = "Visa") =>
   renderEmailLayout({
-    preheader: `${firstName} issued a ${brand} virtual card`,
-    badge: "ADMIN CARD ALERT",
-    title: "Virtual Card Issued",
+    preheader: `${firstName} requested a ${brand} virtual card`,
+    badge: "ADMIN CARD APPROVAL",
+    title: "Virtual Card Request Pending Approval",
     greeting: "Hello Admin,",
-    bodyHtml: `<p style="margin:0 0 12px;">${escapeHtml(firstName)} (${escapeHtml(email)}) requested and activated a ${escapeHtml(brand.toUpperCase())} virtual card.</p>`,
+    bodyHtml: `<p style="margin:0 0 12px;">${escapeHtml(firstName)} (${escapeHtml(email)}) submitted a request for a ${escapeHtml(brand.toUpperCase())} virtual card. Open AdminBro and set <strong>card.cardStatus</strong> to <strong>active</strong> to approve and issue the card.</p>`,
   });
 
 EmailObj.loanRequestMessage = (firstName, amount, narration, receiver, reference = "", loanType = "Personal Loan") =>
@@ -474,6 +485,19 @@ EmailObj.pinChangedMessage = (fullName) =>
       { label: "Timestamp", value: new Date().toUTCString() },
     ],
   });
+
+EmailObj.pinResetMessage = (req, token, firstName = "Customer") => {
+  const resetUrl = `${getBaseUrl(req)}/reset-pin/${encodeURIComponent(token)}`;
+  return renderEmailLayout({
+    preheader: "Reset your XPSBank 4-digit security PIN.",
+    badge: "PIN RECOVERY",
+    title: "Security PIN Reset Request",
+    greeting: `Hello ${firstName},`,
+    bodyHtml: `<p style="margin:0 0 12px;">We received a request to reset the 4-digit security PIN for your ${BRAND_NAME} account. Click the button below to choose a new PIN. This link expires in 1 hour.</p>`,
+    ctaLabel: "Reset Security PIN",
+    ctaUrl: resetUrl,
+  });
+};
 
 EmailObj.otpMessage = (firstName, otp) =>
   renderEmailLayout({

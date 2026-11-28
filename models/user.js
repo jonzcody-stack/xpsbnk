@@ -149,6 +149,8 @@ const UserSchema = new mongoose.Schema({
   isVerified: { type: Boolean, default: false },
   resetPasswordToken: { type: String, default: null },
   resetPasswordExpires: { type: Date, default: null },
+  resetPinToken: { type: String, default: null },
+  resetPinExpires: { type: Date, default: null },
 });
 
 UserSchema.virtual("fullName").get(function () {

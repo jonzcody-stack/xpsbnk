@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const User = require("../models/user");
-const { sendEmail, passwordResetMessage } = require("../utils/email");
+const { sendEmail, passwordResetMessage, pinResetMessage, getBaseUrl } = require("../utils/email");
 const { isValidEmail } = require("../utils/helpers");
 
 exports.PasswordResetForm = (req, res) => {
@@ -38,10 +38,19 @@ exports.PasswordResetLogic = async (req, res) => {
     });
 
     if (!emailResult.ok) {
-      req.flash(
-        "warning",
-        "We generated your reset request, but our email service is temporarily unavailable. Please try again shortly or contact support@xpsbank.com."
-      );
+      const resetUrl = `${getBaseUrl(req)}/reset/${token}`;
+      if (emailResult.unverifiedDomain) {
+        console.log(`[XPSBank Password Reset URL for ${user.email}]: ${resetUrl}`);
+        req.flash(
+          "warning",
+          `Resend is currently in testing mode (only sends to ${emailResult.allowedTestEmail || "your Resend account email"}). Verify a domain at resend.com/domains to email ${user.email}, or check the server console for the reset link.`
+        );
+      } else {
+        req.flash(
+          "warning",
+          "We generated your reset request, but our email service is temporarily unavailable. Please try again shortly or contact support@xpsbank.com."
+        );
+      }
       return res.redirect("/u/forgot");
     }
 
@@ -51,5 +60,75 @@ exports.PasswordResetLogic = async (req, res) => {
     console.error("[ForgotPassword Error]", err);
     req.flash("error", "Something went wrong. Please try again.");
     return res.redirect("/u/forgot");
+  }
+};
+
+exports.PinResetForm = (req, res) => {
+  res.render("reset/forgot-pin");
+};
+
+exports.PinResetLogic = async (req, res) => {
+  try {
+    const identifier = String(req.body.identifier || req.body.email || "").trim();
+    if (!identifier) {
+      req.flash("error", "Please enter your registered email address or account number.");
+      return res.redirect("/u/forgot-pin");
+    }
+
+    let user = null;
+    if (identifier.includes("@")) {
+      if (!isValidEmail(identifier.toLowerCase())) {
+        req.flash("error", "Please enter a valid email address.");
+        return res.redirect("/u/forgot-pin");
+      }
+      user = await User.findOne({ email: identifier.toLowerCase() });
+    } else if (/^\d+$/.test(identifier)) {
+      user = await User.findOne({ accountNumber: Number(identifier) });
+    }
+
+    if (!user) {
+      req.flash("error", "No registered XPSBank account found matching those details.");
+      return res.redirect("/u/forgot-pin");
+    }
+
+    if (user.isBlocked) {
+      req.flash("error", "This account is disabled. Please contact support@xpsbank.com.");
+      return res.redirect("/u/forgot-pin");
+    }
+
+    const token = crypto.randomBytes(24).toString("hex");
+    user.resetPinToken = token;
+    user.resetPinExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    await user.save();
+
+    const emailResult = await sendEmail({
+      to: user.email,
+      subject: "XPSBank — Security PIN Reset Request",
+      html: pinResetMessage(req, token, user.firstName),
+    });
+
+    if (!emailResult.ok) {
+      const resetUrl = `${getBaseUrl(req)}/reset-pin/${token}`;
+      if (emailResult.unverifiedDomain) {
+        console.log(`[XPSBank PIN Reset URL for ${user.email}]: ${resetUrl}`);
+        req.flash(
+          "warning",
+          `Resend is currently in testing mode (only sends to ${emailResult.allowedTestEmail || "your Resend account email"}). Verify a domain at resend.com/domains to email ${user.email}, or check the server console for the PIN reset link.`
+        );
+      } else {
+        req.flash(
+          "warning",
+          "We generated your PIN reset request, but our email service is temporarily unavailable. Please try again shortly."
+        );
+      }
+      return res.redirect("/u/forgot-pin");
+    }
+
+    req.flash("success", `Security PIN reset instructions have been sent to ${user.email}.`);
+    return res.redirect("/u/forgot-pin");
+  } catch (err) {
+    console.error("[ForgotPin Error]", err);
+    req.flash("error", "Something went wrong. Please try again.");
+    return res.redirect("/u/forgot-pin");
   }
 };

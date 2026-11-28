@@ -1,3 +1,6 @@
+const util = require("util");
+util.isArray = Array.isArray;
+
 const express = require("express");
 const app = express();
 const bodyParser = require("body-parser");

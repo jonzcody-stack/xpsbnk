@@ -1,0 +1,36 @@
+<%- include('../partials/header', { pageTitle: 'Forgot Security PIN — XPSBank' }) %>
+<%- include('../partials/public-nav') %>
+
+<main class="min-h-[75vh] flex items-center justify-center py-12 px-4">
+  <div class="max-w-md w-full rounded-3xl xps-surface border p-6 sm:p-8 shadow-2xl">
+    <div class="text-center mb-6">
+      <p class="text-xs font-mono uppercase tracking-widest text-mint-500 mb-1.5">PIN RECOVERY</p>
+      <h1 class="text-2xl font-extrabold">Forgot Security PIN</h1>
+      <p class="text-sm xps-muted mt-1">Enter your registered Email or Account Number to receive a PIN reset link.</p>
+    </div>
+
+    <%- include('../partials/alert') %>
+
+    <form action="/u/forgot-pin" method="POST" class="space-y-4">
+      <div class="xps-field">
+        <label for="identifier" class="block text-sm font-semibold mb-1.5">Email Address or Account Number</label>
+        <input id="identifier" name="identifier" type="text" required autocomplete="username" placeholder="you@example.com or 482910384" class="xps-input" data-error="forgot-pin-err" />
+        <p id="forgot-pin-err" class="xps-error-msg">Enter your registered email or account number.</p>
+      </div>
+      <button type="submit" data-loading-text="Sending PIN Link..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+        Send PIN Reset Link
+      </button>
+    </form>
+
+    <p class="text-center text-sm xps-muted mt-6">
+      Forgot your password instead? <a href="/u/forgot" class="text-mint-500 font-semibold hover:underline">Reset Password</a>
+    </p>
+    <p class="text-center text-xs xps-muted mt-2">
+      <a href="/u/signin" class="text-mint-500 font-semibold hover:underline">Back to Sign In</a>
+    </p>
+  </div>
+</main>
+
+<%- include('../partials/public-footer') %>
+<%- include('../partials/footer') %>
+
