@@ -1,0 +1,66 @@
+<%- include('./partials/header', { pageTitle: 'Contact Us — XPSBank' }) %>
+<%- include('./partials/public-nav') %>
+
+<main class="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
+  <div class="text-center max-w-2xl mx-auto mb-12">
+    <p class="text-xs font-mono uppercase tracking-widest text-mint-500 mb-2">CONTACT SUPPORT</p>
+    <h1 class="text-[32px] sm:text-5xl font-extrabold tracking-tight uppercase mb-3">WE'RE HERE TO HELP</h1>
+    <p class="text-base xps-muted">Reach our 24/7 customer operations desk by form, email, or phone.</p>
+  </div>
+
+  <%- include('./partials/alert') %>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="rounded-3xl xps-surface border p-6 space-y-5">
+      <div>
+        <p class="text-xs font-mono uppercase xps-muted mb-1">Headquarters</p>
+        <p class="font-bold">1301 2nd Ave Suite 2600, Seattle, WA 98101</p>
+      </div>
+      <div>
+        <p class="text-xs font-mono uppercase xps-muted mb-1">Support Email</p>
+        <a href="mailto:support@xpsbank.com" class="font-bold text-mint-500 hover:underline">support@xpsbank.com</a>
+      </div>
+      <div>
+        <p class="text-xs font-mono uppercase xps-muted mb-1">Phone</p>
+        <p class="font-bold font-mono">+1 (200) 058-6530</p>
+      </div>
+      <div>
+        <p class="text-xs font-mono uppercase xps-muted mb-1">Service Hours</p>
+        <p class="text-sm xps-muted">24/7 Online Banking &amp; Fraud Protection</p>
+      </div>
+    </div>
+
+    <div class="lg:col-span-2 rounded-3xl xps-surface border p-6 sm:p-8">
+      <h2 class="text-xl font-extrabold mb-5">Send a Message</h2>
+      <form action="/contact" method="POST" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="xps-field">
+            <label for="name" class="block text-sm font-semibold mb-1.5">Full Name</label>
+            <input type="text" id="name" name="name" required autocomplete="name" placeholder="Alex Morgan" class="xps-input" data-error="contact-name-err" />
+            <p id="contact-name-err" class="xps-error-msg">Please enter your full name.</p>
+          </div>
+          <div class="xps-field">
+            <label for="email" class="block text-sm font-semibold mb-1.5">Email Address</label>
+            <input type="email" id="email" name="email" required autocomplete="email" placeholder="you@example.com" class="xps-input" data-error="contact-email-err" />
+            <p id="contact-email-err" class="xps-error-msg">Enter a valid email address.</p>
+          </div>
+        </div>
+        <div class="xps-field">
+          <label for="phone" class="block text-sm font-semibold mb-1.5">Phone Number (Optional)</label>
+          <input type="tel" id="phone" name="phone" autocomplete="tel" placeholder="+1 555 010 9900" class="xps-input" />
+        </div>
+        <div class="xps-field">
+          <label for="message" class="block text-sm font-semibold mb-1.5">Message</label>
+          <textarea id="message" name="message" rows="4" required minlength="10" placeholder="How can our team assist you?" class="xps-input min-h-[120px]" data-error="contact-msg-err"></textarea>
+          <p id="contact-msg-err" class="xps-error-msg">Please enter a message of at least 10 characters.</p>
+        </div>
+        <button type="submit" data-loading-text="Sending..." class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-sm xps-btn-scale">
+          Send Message
+        </button>
+      </form>
+    </div>
+  </div>
+</main>
+
+<%- include('./partials/public-footer') %>
+<%- include('./partials/footer') %>

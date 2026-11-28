@@ -1,0 +1,32 @@
+<%- include('../partials/header', { pageTitle: 'Forgot Password — XPSBank' }) %>
+<%- include('../partials/public-nav') %>
+
+<main class="min-h-[75vh] flex items-center justify-center py-12 px-4">
+  <div class="max-w-md w-full rounded-3xl xps-surface border p-6 sm:p-8 shadow-2xl">
+    <div class="text-center mb-6">
+      <p class="text-xs font-mono uppercase tracking-widest text-mint-500 mb-1.5">ACCOUNT RECOVERY</p>
+      <h1 class="text-2xl font-extrabold">Forgot Password</h1>
+      <p class="text-sm xps-muted mt-1">We'll send a secure password reset link to your email.</p>
+    </div>
+
+    <%- include('../partials/alert') %>
+
+    <form action="/u/forgot" method="POST" class="space-y-4">
+      <div class="xps-field">
+        <label for="email" class="block text-sm font-semibold mb-1.5">Registered Email Address</label>
+        <input type="email" id="email" name="email" required autocomplete="email" placeholder="you@example.com" class="xps-input" data-error="forgot-email-err" />
+        <p id="forgot-email-err" class="xps-error-msg">Enter a valid email address.</p>
+      </div>
+      <button type="submit" data-loading-text="Sending Link..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+        Send Reset Link
+      </button>
+    </form>
+
+    <p class="text-center text-sm xps-muted mt-6">
+      Remembered your password? <a href="/u/signin" class="text-mint-500 font-semibold hover:underline">Back to Sign In</a>
+    </p>
+  </div>
+</main>
+
+<%- include('../partials/public-footer') %>
+<%- include('../partials/footer') %>

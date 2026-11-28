@@ -1,0 +1,129 @@
+<%- include('../partials/dashboard-header') %>
+
+<div class="max-w-2xl mx-auto space-y-6">
+  <div class="flex items-center justify-between">
+    <div>
+      <p class="text-xs font-mono uppercase tracking-widest text-mint-500">PROFILE &amp; CLOUDINARY MEDIA</p>
+      <h1 class="text-2xl sm:text-3xl font-extrabold">Update Profile Information</h1>
+    </div>
+    <a href="/account/profile" class="px-4 py-2 rounded-full border border-[var(--xps-border)] text-xs font-semibold hover:border-mint-500 transition">Back to Profile</a>
+  </div>
+
+  <div class="rounded-3xl xps-surface border p-6 sm:p-8">
+    <form
+      action="/account/profile/update/<%= currentUser._id %>?_method=PUT"
+      method="POST"
+      enctype="multipart/form-data"
+      class="space-y-5"
+    >
+      <!-- Avatar Upload with Live Preview -->
+      <div class="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-2xl xps-surface-2 border">
+        <img
+          id="avatar-preview"
+          src="<%= currentUser.avatar || '' %>"
+          alt="Avatar Preview"
+          class="w-20 h-20 rounded-full object-cover border-2 border-mint-500 <%= currentUser.avatar ? '' : 'hidden' %>"
+        />
+        <div id="avatar-fallback" class="w-20 h-20 rounded-full bg-mint-500 text-obsidian-900 font-black text-xl flex items-center justify-center <%= currentUser.avatar ? 'hidden' : '' %>">
+          <%= (currentUser.firstName || 'U')[0] %><%= (currentUser.lastName || 'X')[0] %>
+        </div>
+        <div class="flex-1 w-full">
+          <label for="avatar" class="block text-sm font-semibold mb-1">Profile Picture (Cloudinary)</label>
+          <p class="text-xs xps-muted mb-2">Optional. Upload JPG, PNG, or WebP up to 5MB.</p>
+          <input
+            id="avatar"
+            name="image"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onchange="previewAvatar(event)"
+            class="block w-full text-xs file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:font-bold file:bg-mint-500 file:text-obsidian-900 hover:file:opacity-90 cursor-pointer"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="xps-field">
+          <label for="firstName" class="block text-sm font-semibold mb-1">First Name <span class="text-rose-400">*</span></label>
+          <input id="firstName" name="data[firstName]" type="text" required value="<%= currentUser.firstName %>" class="xps-input" />
+        </div>
+        <div class="xps-field">
+          <label for="lastName" class="block text-sm font-semibold mb-1">Last Name <span class="text-rose-400">*</span></label>
+          <input id="lastName" name="data[lastName]" type="text" required value="<%= currentUser.lastName %>" class="xps-input" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="xps-field">
+          <label for="email" class="block text-sm font-semibold mb-1">Email Address <span class="text-rose-400">*</span></label>
+          <input id="email" name="data[email]" type="email" required value="<%= currentUser.email %>" class="xps-input" />
+        </div>
+        <div class="xps-field">
+          <label for="phone" class="block text-sm font-semibold mb-1">Phone Number <span class="text-rose-400">*</span></label>
+          <input id="phone" name="data[phone]" type="tel" required value="<%= currentUser.phone %>" class="xps-input" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="xps-field">
+          <label for="dateOfBirth" class="block text-sm font-semibold mb-1">Date of Birth</label>
+          <input id="dateOfBirth" name="data[dateOfBirth]" type="date" value="<%= currentUser.dateOfBirth %>" class="xps-input" />
+        </div>
+        <div class="xps-field">
+          <label for="gender" class="block text-sm font-semibold mb-1">Gender</label>
+          <select id="gender" name="data[gender]" class="xps-input">
+            <option value="Male" <%= currentUser.gender === 'Male' || currentUser.gender === 'male' ? 'selected' : '' %>>Male</option>
+            <option value="Female" <%= currentUser.gender === 'Female' || currentUser.gender === 'female' ? 'selected' : '' %>>Female</option>
+            <option value="Non-binary" <%= currentUser.gender === 'Non-binary' ? 'selected' : '' %>>Non-binary</option>
+            <option value="Prefer not to say" <%= currentUser.gender === 'Prefer not to say' ? 'selected' : '' %>>Prefer not to say</option>
+          </select>
+        </div>
+        <div class="xps-field">
+          <label for="occupation" class="block text-sm font-semibold mb-1">Occupation</label>
+          <input id="occupation" name="data[occupation]" type="text" value="<%= currentUser.occupation || '' %>" class="xps-input" />
+        </div>
+      </div>
+
+      <div class="xps-field">
+        <label for="residentialAddress" class="block text-sm font-semibold mb-1">Residential Address <span class="text-rose-400">*</span></label>
+        <input id="residentialAddress" name="data[residentialAddress]" type="text" required value="<%= currentUser.residentialAddress %>" class="xps-input" />
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="xps-field">
+          <label for="city" class="block text-xs font-semibold mb-1">City</label>
+          <input id="city" name="data[city]" type="text" value="<%= currentUser.city || '' %>" class="xps-input" />
+        </div>
+        <div class="xps-field">
+          <label for="state" class="block text-xs font-semibold mb-1">State</label>
+          <input id="state" name="data[state]" type="text" value="<%= currentUser.state || '' %>" class="xps-input" />
+        </div>
+        <div class="xps-field">
+          <label for="zipCode" class="block text-xs font-semibold mb-1">Zip Code</label>
+          <input id="zipCode" name="data[zipCode]" type="text" value="<%= currentUser.zipCode || '' %>" class="xps-input" />
+        </div>
+        <div class="xps-field">
+          <label for="country" class="block text-xs font-semibold mb-1">Country <span class="text-rose-400">*</span></label>
+          <input id="country" name="data[country]" type="text" required value="<%= currentUser.country %>" class="xps-input" />
+        </div>
+      </div>
+
+      <button type="submit" data-loading-text="Saving Profile..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+        Save Profile Changes
+      </button>
+    </form>
+  </div>
+</div>
+
+<script>
+  function previewAvatar(event) {
+    var file = event.target.files && event.target.files[0];
+    if (!file) return;
+    var preview = document.getElementById("avatar-preview");
+    var fallback = document.getElementById("avatar-fallback");
+    preview.src = URL.createObjectURL(file);
+    preview.classList.remove("hidden");
+    if (fallback) fallback.classList.add("hidden");
+  }
+</script>
+
+<%- include('../partials/dashboard-footer') %>

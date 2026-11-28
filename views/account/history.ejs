@@ -1,0 +1,185 @@
+<%- include('../partials/dashboard-header') %>
+
+<%
+  const fmtMoney = (val) => '$' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const txns = Array.isArray(currentUser.transactions) ? [...currentUser.transactions].reverse() : [];
+%>
+
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <p class="text-xs font-mono uppercase tracking-widest text-mint-500">FULL AUDIT LEDGER</p>
+      <h1 class="text-2xl sm:text-3xl font-extrabold" data-i18n="Transaction History">Transaction History</h1>
+      <p class="text-sm xps-muted mt-1">Complete log with reference IDs, exact date &amp; time, channel, recipient, and balance snapshots.</p>
+    </div>
+    <button type="button" onclick="window.print()" class="px-5 py-2.5 rounded-full border border-[var(--xps-border)] xps-surface-2 text-sm font-semibold hover:border-mint-500 transition">
+      Print Statement
+    </button>
+  </div>
+
+  <!-- Search & Filter Controls -->
+  <search class="rounded-2xl xps-surface border p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+    <input
+      id="txn-search"
+      type="search"
+      placeholder="Search by reference, recipient, bank, or description..."
+      class="xps-input sm:max-w-sm"
+      aria-label="Search transactions"
+    />
+    <div class="flex flex-wrap gap-2">
+      <select id="txn-type-filter" class="xps-input sm:w-auto" aria-label="Filter by type">
+        <option value="all">All Types</option>
+        <option value="transfer">Domestic Transfer</option>
+        <option value="wire">Wire Transfer</option>
+        <option value="deposit">Deposit</option>
+        <option value="withdrawal">Withdrawal</option>
+        <option value="loan">Loan</option>
+        <option value="card">Virtual Card</option>
+      </select>
+      <select id="txn-status-filter" class="xps-input sm:w-auto" aria-label="Filter by status">
+        <option value="all">All Statuses</option>
+        <option value="completed">Completed</option>
+        <option value="verified">Verified</option>
+        <option value="pending">Pending</option>
+      </select>
+    </div>
+  </search>
+
+  <!-- Semantic Responsive Table -->
+  <section class="rounded-3xl xps-surface border p-4 sm:p-6">
+    <% if (txns.length === 0) { %>
+      <div class="py-12 text-center xps-muted">
+        <p class="text-base font-semibold mb-2">No transaction records yet</p>
+        <p class="text-sm mb-4">Your deposits, transfers, withdrawals, and card actions will appear here with complete timestamps.</p>
+        <a href="/account/fund-account" class="inline-flex px-6 py-2.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-sm">Fund Account</a>
+      </div>
+    <% } else { %>
+      <div tabindex="0" role="region" aria-labelledby="txn-caption" class="xps-table-wrapper">
+        <table class="xps-table text-sm">
+          <caption id="txn-caption" class="visually-hidden">XPSBank Account Transaction History</caption>
+          <thead>
+            <tr class="border-b border-[var(--xps-border)] text-left text-xs font-mono uppercase xps-muted">
+              <th class="py-3 pr-4">Date &amp; Time</th>
+              <th class="py-3 pr-4">Reference</th>
+              <th class="py-3 pr-4">Type / Channel</th>
+              <th class="py-3 pr-4">Details</th>
+              <th class="py-3 pr-4 text-right">Amount</th>
+              <th class="py-3 pr-4 text-right">Balance After</th>
+              <th class="py-3 text-right">Status</th>
+            </tr>
+          </thead>
+          <tbody id="txn-tbody" class="divide-y divide-[var(--xps-border)]">
+            <% txns.forEach(function(txn, idx) {
+              const dt = txn.date ? new Date(txn.date) : new Date();
+              const isInflow = ['credit', 'deposit'].includes(txn.type);
+              const st = txn.status || 'completed';
+              const searchBlob = [txn.reference, txn.description, txn.recipientName, txn.recipientBank, txn.recipientAccount, txn.category, txn.channel, txn.narration].join(' ').toLowerCase();
+            %>
+              <tr
+                class="txn-row hover:bg-[var(--xps-surface-2)]/60 transition cursor-pointer"
+                data-type="<%= txn.type %>"
+                data-status="<%= st %>"
+                data-search="<%= searchBlob %>"
+                onclick="openTxnModal(<%= idx %>)"
+              >
+                <td data-label="Date & Time" class="py-3.5 pr-4 whitespace-nowrap font-mono text-xs">
+                  <div class="font-semibold"><%= dt.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit' }) %></div>
+                  <div class="xps-muted"><%= dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) %></div>
+                </td>
+                <td data-label="Reference" class="py-3.5 pr-4 font-mono text-xs font-semibold">
+                  <%= txn.reference || 'XPS-LEGACY' %>
+                </td>
+                <td data-label="Type / Channel" class="py-3.5 pr-4">
+                  <div class="font-bold capitalize"><%= txn.category || txn.type %></div>
+                  <div class="text-xs xps-muted"><%= txn.channel || 'Online Banking' %></div>
+                </td>
+                <td data-label="Details" class="py-3.5 pr-4 max-w-xs">
+                  <div class="font-medium truncate"><%= txn.description || '-' %></div>
+                  <% if (txn.recipientName || txn.recipientBank) { %>
+                    <div class="text-xs xps-muted truncate">
+                      <%= txn.recipientName %><%= txn.recipientBank ? ' • ' + txn.recipientBank : '' %><%= txn.recipientAccount ? ' (' + txn.recipientAccount + ')' : '' %>
+                    </div>
+                  <% } %>
+                </td>
+                <td data-label="Amount" class="py-3.5 pr-4 text-right font-mono font-extrabold whitespace-nowrap <%= isInflow ? 'text-mint-500' : '' %>">
+                  <%= isInflow ? '+' : '-' %><%= fmtMoney(txn.amount) %>
+                </td>
+                <td data-label="Balance After" class="py-3.5 pr-4 text-right font-mono text-xs xps-muted whitespace-nowrap">
+                  <%= txn.balanceAfter !== undefined && txn.balanceAfter !== null ? fmtMoney(txn.balanceAfter) : '—' %>
+                </td>
+                <td data-label="Status" class="py-3.5 text-right">
+                  <span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase <%= ['completed','approved','verified'].includes(st) ? 'bg-mint-500/15 text-mint-500' : st === 'pending' ? 'bg-amber-500/15 text-amber-400' : 'bg-rose-500/15 text-rose-400' %>">
+                    <%= st %>
+                  </span>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+</div>
+
+<!-- Transaction Detail Modal -->
+<dialog id="txn-detail-dialog" class="rounded-3xl xps-surface border p-6 max-w-lg w-[92%] backdrop:bg-black/70">
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="text-lg font-extrabold">Transaction Receipt</h2>
+    <button type="button" onclick="document.getElementById('txn-detail-dialog').close()" class="p-1.5 rounded-xl hover:bg-[var(--xps-surface-2)]" aria-label="Close">✕</button>
+  </div>
+  <div id="txn-detail-body" class="space-y-2.5 text-sm"></div>
+</dialog>
+
+<script>
+  const XPS_TXNS = <%- JSON.stringify(txns) %>;
+
+  function openTxnModal(idx) {
+    const t = XPS_TXNS[idx];
+    if (!t) return;
+    const dt = t.date ? new Date(t.date) : new Date();
+    const rows = [
+      ["Reference ID", t.reference || "XPS-LEGACY"],
+      ["Status", (t.status || "completed").toUpperCase()],
+      ["Category", t.category || t.type],
+      ["Channel", t.channel || "Online Banking"],
+      ["Amount", "$" + Number(t.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })],
+      ["Balance After", t.balanceAfter !== undefined && t.balanceAfter !== null ? "$" + Number(t.balanceAfter).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "N/A"],
+      ["Date", dt.toLocaleDateString("en-US", { weekday: "short", year: "numeric", month: "short", day: "2-digit" })],
+      ["Exact Time", dt.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short" })],
+      ["Recipient", t.recipientName || "—"],
+      ["Recipient Account", t.recipientAccount || "—"],
+      ["Destination Bank", t.recipientBank || "—"],
+      ["Routing / SWIFT", [t.routingNumber, t.swiftCode].filter(Boolean).join(" / ") || "—"],
+      ["Country", t.country || "—"],
+      ["Description", t.description || "—"],
+      ["Narration", t.narration || "—"],
+    ];
+    const body = document.getElementById("txn-detail-body");
+    body.innerHTML = rows.map(([k, v]) => `
+      <div class="flex justify-between gap-4 py-2 border-b border-[var(--xps-border)]">
+        <span class="xps-muted text-xs font-semibold uppercase">${k}</span>
+        <span class="font-mono text-xs font-semibold text-right break-all">${String(v).replace(/</g, "&lt;")}</span>
+      </div>
+    `).join("");
+    document.getElementById("txn-detail-dialog").showModal();
+  }
+
+  function applyTxnFilters() {
+    const q = (document.getElementById("txn-search")?.value || "").trim().toLowerCase();
+    const tFilter = document.getElementById("txn-type-filter")?.value || "all";
+    const sFilter = document.getElementById("txn-status-filter")?.value || "all";
+
+    document.querySelectorAll(".txn-row").forEach((row) => {
+      const matchQ = !q || row.dataset.search.includes(q);
+      const matchT = tFilter === "all" || row.dataset.type === tFilter;
+      const matchS = sFilter === "all" || row.dataset.status === sFilter;
+      row.classList.toggle("hidden", !(matchQ && matchT && matchS));
+    });
+  }
+
+  document.getElementById("txn-search")?.addEventListener("input", applyTxnFilters);
+  document.getElementById("txn-type-filter")?.addEventListener("change", applyTxnFilters);
+  document.getElementById("txn-status-filter")?.addEventListener("change", applyTxnFilters);
+</script>
+
+<%- include('../partials/dashboard-footer') %>

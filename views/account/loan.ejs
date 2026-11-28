@@ -1,0 +1,57 @@
+<%- include('../partials/dashboard-header') %>
+
+<div class="max-w-2xl mx-auto space-y-6">
+  <div>
+    <p class="text-xs font-mono uppercase tracking-widest text-mint-500">CREDIT &amp; LENDING</p>
+    <h1 class="text-2xl sm:text-3xl font-extrabold" data-i18n="Loans & Mortgages">Apply for a Loan</h1>
+    <p class="text-sm xps-muted mt-1">Submit a personal, mortgage, or business capital loan request directly to XPSBank underwriting.</p>
+  </div>
+
+  <div class="rounded-3xl xps-surface border p-6 sm:p-8">
+    <form action="/account/loan/request" method="POST" class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="xps-field">
+          <label for="loanType" class="block text-sm font-semibold mb-1">Loan Category</label>
+          <select id="loanType" name="loanType" class="xps-input">
+            <option value="Personal Loan">Personal Loan</option>
+            <option value="Home Mortgage">Home Mortgage</option>
+            <option value="Working Capital">Working Capital</option>
+            <option value="Business Term Loan">Business Term Loan</option>
+          </select>
+        </div>
+        <div class="xps-field">
+          <label for="durationMonths" class="block text-sm font-semibold mb-1">Repayment Term</label>
+          <select id="durationMonths" name="durationMonths" class="xps-input">
+            <option value="6">6 Months</option>
+            <option value="12" selected>12 Months</option>
+            <option value="24">24 Months</option>
+            <option value="36">36 Months</option>
+            <option value="60">60 Months</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="xps-field">
+          <label for="amount" class="block text-sm font-semibold mb-1">Loan Amount (USD) <span class="text-rose-400">*</span></label>
+          <input id="amount" name="amount" type="number" min="100" max="1000000" step="50" required placeholder="e.g. 5000" class="xps-input font-mono" />
+        </div>
+        <div class="xps-field">
+          <label for="receiver" class="block text-sm font-semibold mb-1">Assigned Underwriting Desk</label>
+          <input id="receiver" name="receiver" type="text" value="XPSBank Credit Desk" readonly class="xps-input xps-muted" />
+        </div>
+      </div>
+
+      <div class="xps-field">
+        <label for="narration" class="block text-sm font-semibold mb-1">Loan Purpose &amp; Notes <span class="text-rose-400">*</span></label>
+        <textarea id="narration" name="narration" rows="4" required minlength="5" placeholder="Describe how you plan to use the loan..." class="xps-input"></textarea>
+      </div>
+
+      <button type="submit" data-loading-text="Submitting Application..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+        Submit Loan Application
+      </button>
+    </form>
+  </div>
+</div>
+
+<%- include('../partials/dashboard-footer') %>

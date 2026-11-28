@@ -1,0 +1,297 @@
+const fs = require("fs");
+const User = require("../models/user");
+const cloudinary = require("../utils/cloudinary");
+const { sendEmail, successfulResetMessage, pinChangedMessage } = require("../utils/email");
+const { sanitizeText, isValidEmail } = require("../utils/helpers");
+
+exports.RenderDashboardView = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.redirect("/u/signin");
+
+    let changed = false;
+    if (Array.isArray(user.deposits)) {
+      for (let i = 0; i < user.deposits.length; i++) {
+        if (user.deposits[i].status === "approved") {
+          const amt = Number(user.deposits[i].amount) || 0;
+          user.balance = Number((user.balance + amt).toFixed(2));
+          user.totalDeposit = Number((user.totalDeposit + amt).toFixed(2));
+          user.deposits[i].status = "verified";
+
+          // Sync matching transaction if present
+          const matchingTxn = user.transactions.find(
+            (t) =>
+              (user.deposits[i].reference && t.reference === user.deposits[i].reference) ||
+              (t.type === "deposit" && t.status === "pending" && Number(t.amount) === amt)
+          );
+          if (matchingTxn) {
+            matchingTxn.status = "verified";
+            matchingTxn.balanceAfter = user.balance;
+          } else {
+            user.transactions.push({
+              reference: user.deposits[i].reference || `DEP-${Date.now()}`,
+              amount: amt,
+              balanceAfter: user.balance,
+              date: user.deposits[i].date || new Date(),
+              type: "deposit",
+              category: "Account Deposit",
+              channel: user.deposits[i].method || "Crypto",
+              status: "verified",
+              description: `Approved deposit via ${user.deposits[i].method || "Crypto"}`,
+            });
+          }
+
+          user.notifications.unshift({
+            title: "Deposit Credited",
+            description: `$${amt.toLocaleString()} has been credited to your XPSBank balance.`,
+            date: new Date(),
+            status: "pending",
+          });
+          changed = true;
+        }
+      }
+    }
+
+    if (changed) {
+      await user.save();
+      req.user = user;
+      res.locals.currentUser = user;
+    }
+
+    return res.render("account/dashboard");
+  } catch (err) {
+    console.error("[RenderDashboard Error]", err);
+    req.flash("error", "Unable to load dashboard right now. Please try again.");
+    return res.redirect("/");
+  }
+};
+
+exports.RenderAccountHistoryView = (req, res) => {
+  res.render("account/history");
+};
+
+exports.RenderProfileView = (req, res) => {
+  res.render("account/profile");
+};
+
+exports.RenderProfileUpdateView = (req, res) => {
+  res.render("account/update-profile");
+};
+
+exports.UpdateProfileLogic = async (req, res) => {
+  const userId = req.params.id;
+  if (String(req.user._id) !== String(userId)) {
+    req.flash("error", "Unauthorized profile update attempt.");
+    return res.redirect("/account/profile");
+  }
+
+  const cleanupTempFile = () => {
+    if (req.file && req.file.path && fs.existsSync(req.file.path)) {
+      try {
+        fs.unlinkSync(req.file.path);
+      } catch (_) {}
+    }
+  };
+
+  try {
+    const user = await User.findById(userId);
+    if (!user) {
+      cleanupTempFile();
+      req.flash("error", "Account not found.");
+      return res.redirect("/u/signin");
+    }
+
+    const input = req.body.data || req.body || {};
+    const firstName = sanitizeText(input.firstName || user.firstName);
+    const lastName = sanitizeText(input.lastName || user.lastName);
+    const email = sanitizeText(input.email || user.email).toLowerCase();
+    const phone = sanitizeText(input.phone || user.phone);
+    const dateOfBirth = sanitizeText(input.dateOfBirth || user.dateOfBirth);
+    const gender = sanitizeText(input.gender || user.gender);
+    const residentialAddress = sanitizeText(input.residentialAddress || user.residentialAddress);
+    const country = sanitizeText(input.country || user.country);
+    const city = sanitizeText(input.city !== undefined ? input.city : user.city);
+    const state = sanitizeText(input.state !== undefined ? input.state : user.state);
+    const zipCode = sanitizeText(input.zipCode !== undefined ? input.zipCode : user.zipCode);
+    const occupation = sanitizeText(input.occupation !== undefined ? input.occupation : user.occupation);
+
+    if (!firstName || !lastName || !email || !phone || !residentialAddress || !country) {
+      cleanupTempFile();
+      req.flash("error", "First name, last name, email, phone, address, and country are required.");
+      return res.redirect("/account/profile/update");
+    }
+
+    if (!isValidEmail(email)) {
+      cleanupTempFile();
+      req.flash("error", "Please provide a valid email address.");
+      return res.redirect("/account/profile/update");
+    }
+
+    if (email !== user.email) {
+      const existing = await User.findOne({ email, _id: { $ne: user._id } });
+      if (existing) {
+        cleanupTempFile();
+        req.flash("error", "That email address is already linked to another account.");
+        return res.redirect("/account/profile/update");
+      }
+    }
+
+    if (req.file && req.file.path) {
+      try {
+        if (user.cloudinary_id) {
+          await cloudinary.uploader.destroy(user.cloudinary_id).catch(() => {});
+        }
+        const result = await cloudinary.uploader.upload(req.file.path, {
+          folder: `XPSBank/users/${user.unique_id}`,
+          transformation: [{ width: 400, height: 400, crop: "fill", gravity: "face" }],
+        });
+        user.avatar = result.secure_url;
+        user.cloudinary_id = result.public_id;
+      } catch (uploadErr) {
+        console.error("[Cloudinary Upload Error]", uploadErr.message);
+        cleanupTempFile();
+        req.flash(
+          "error",
+          "Could not upload profile photo to image storage right now (network or provider error). Your text profile changes were not lost—please retry photo upload."
+        );
+        return res.redirect("/account/profile/update");
+      }
+      cleanupTempFile();
+    }
+
+    user.firstName = firstName;
+    user.lastName = lastName;
+    user.email = email;
+    user.phone = phone;
+    user.dateOfBirth = dateOfBirth;
+    user.gender = gender;
+    user.residentialAddress = residentialAddress;
+    user.country = country;
+    user.city = city;
+    user.state = state;
+    user.zipCode = zipCode;
+    user.occupation = occupation;
+
+    if (user.card) {
+      user.card.cardHolder = `${firstName} ${lastName}`.toUpperCase();
+    }
+
+    await user.save();
+
+    req.flash("success", "Your XPSBank profile has been updated.");
+    return res.redirect("/account/profile");
+  } catch (err) {
+    cleanupTempFile();
+    console.error("[UpdateProfile Error]", err);
+    req.flash("error", "Something went wrong updating your profile. Please try again.");
+    return res.redirect("/account/profile/update");
+  }
+};
+
+exports.UpdatePasswordLogic = async (req, res) => {
+  try {
+    const currentPassword = String(req.body.currentPassword || "");
+    const newPassword = String(req.body.newPassword || "");
+    const confirmPassword = String(req.body.confirmPassword || "");
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      req.flash("error", "Please complete all password fields.");
+      return res.redirect("/account/profile#security");
+    }
+
+    if (newPassword.length < 8) {
+      req.flash("error", "New password must be at least 8 characters long.");
+      return res.redirect("/account/profile#security");
+    }
+
+    if (newPassword !== confirmPassword) {
+      req.flash("error", "New password and confirmation do not match.");
+      return res.redirect("/account/profile#security");
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user) return res.redirect("/u/signin");
+
+    await new Promise((resolve, reject) => {
+      user.changePassword(currentPassword, newPassword, (err) => {
+        if (err) return reject(err);
+        return resolve();
+      });
+    });
+
+    await sendEmail({
+      to: user.email,
+      subject: "XPSBank — Password Changed",
+      html: successfulResetMessage(user.fullName || user.firstName),
+    });
+
+    req.flash("success", "Your password has been updated securely.");
+    return res.redirect("/account/profile");
+  } catch (err) {
+    console.error("[UpdatePassword Error]", err);
+    const msg =
+      err && err.name === "IncorrectPasswordError"
+        ? "Current password is incorrect."
+        : "Could not update password. Please verify your current password.";
+    req.flash("error", msg);
+    return res.redirect("/account/profile#security");
+  }
+};
+
+exports.UpdatePinLogic = async (req, res) => {
+  try {
+    const currentPassword = String(req.body.currentPassword || "");
+    const newPin = String(req.body.newPin || "").trim();
+    const confirmPin = String(req.body.confirmPin || "").trim();
+
+    if (!currentPassword || !newPin || !confirmPin) {
+      req.flash("error", "Please enter your current password and new 4-digit PIN.");
+      return res.redirect("/account/profile#security");
+    }
+
+    if (!/^\d{4}$/.test(newPin)) {
+      req.flash("error", "PIN must be exactly 4 numeric digits.");
+      return res.redirect("/account/profile#security");
+    }
+
+    if (newPin !== confirmPin) {
+      req.flash("error", "New PIN and confirmation PIN do not match.");
+      return res.redirect("/account/profile#security");
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user) return res.redirect("/u/signin");
+
+    const authResult = await new Promise((resolve) => {
+      user.authenticate(currentPassword, (err, model) => {
+        if (err || !model) return resolve(false);
+        return resolve(true);
+      });
+    });
+
+    if (!authResult) {
+      req.flash("error", "Current password verification failed. PIN was not changed.");
+      return res.redirect("/account/profile#security");
+    }
+
+    user.pin = newPin;
+    await user.save();
+
+    await sendEmail({
+      to: user.email,
+      subject: "XPSBank — Security PIN Updated",
+      html: pinChangedMessage(user.fullName || user.firstName),
+    });
+
+    req.flash("success", "Your 4-digit security PIN has been updated.");
+    return res.redirect("/account/profile");
+  } catch (err) {
+    console.error("[UpdatePin Error]", err);
+    req.flash("error", "Unable to update PIN right now. Please try again.");
+    return res.redirect("/account/profile#security");
+  }
+};
+
+exports.RenderAccountManagerView = (req, res) => {
+  res.render("account/account-manager");
+};

@@ -1,0 +1,33 @@
+<%- include('./partials/header', { pageTitle: (typeof title !== 'undefined' ? title : 'Service Notice') + ' — XPSBank' }) %>
+<%- include('./partials/public-nav') %>
+
+<main class="min-h-[70vh] flex items-center justify-center px-4 py-16">
+  <div class="max-w-lg w-full rounded-3xl xps-surface border p-8 text-center shadow-xl">
+    <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center font-mono font-extrabold text-xl mb-5">
+      <%= typeof statusCode !== 'undefined' ? statusCode : 500 %>
+    </div>
+    <h1 class="text-2xl sm:text-3xl font-extrabold mb-3"><%= typeof title !== 'undefined' ? title : 'Temporary Issue' %></h1>
+    <p class="text-base xps-muted leading-relaxed mb-7">
+      <%= typeof message !== 'undefined' ? message : 'We encountered an unexpected issue. Please try again shortly.' %>
+    </p>
+    <div class="flex flex-wrap justify-center gap-3">
+      <% if (typeof canRetry !== 'undefined' && canRetry) { %>
+        <button type="button" onclick="window.location.reload()" class="px-6 py-3 rounded-full bg-mint-500 text-obsidian-900 font-bold text-sm xps-btn-scale">
+          Retry Now
+        </button>
+      <% } %>
+      <a href="/" class="px-6 py-3 rounded-full border border-[var(--xps-border)] font-semibold text-sm hover:border-mint-500 transition">
+        Back to Home
+      </a>
+      <% if (currentUser) { %>
+        <a href="/account/dashboard" class="px-6 py-3 rounded-full bg-lavender-200 text-obsidian-900 font-bold text-sm">
+          Dashboard
+        </a>
+      <% } %>
+    </div>
+  </div>
+</main>
+
+<%- include('./partials/public-footer') %>
+<%- include('./partials/footer') %>
+

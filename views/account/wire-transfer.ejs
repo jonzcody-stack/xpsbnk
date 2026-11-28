@@ -1,0 +1,157 @@
+<%- include('../partials/dashboard-header') %>
+
+<div class="max-w-2xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p class="text-xs font-mono uppercase tracking-widest text-mint-500">GLOBAL SWIFT RAILS</p>
+      <h1 class="text-2xl sm:text-3xl font-extrabold" data-i18n="Wire Transfer">International Wire Transfer</h1>
+    </div>
+    <div class="px-4 py-2 rounded-2xl xps-surface border text-right">
+      <div class="text-[11px] font-mono uppercase xps-muted">Available</div>
+      <div class="font-mono font-extrabold text-mint-500">$<%= Number(currentUser.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) %></div>
+    </div>
+  </div>
+
+  <div class="rounded-3xl xps-surface border p-6 sm:p-8">
+    <form id="wire-transfer-form" action="/account/wire-transfer" method="POST" class="space-y-5">
+      <div id="wireStep1" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="xps-field">
+            <label for="amount" class="block text-sm font-semibold mb-1">Amount (USD) <span class="text-rose-400">*</span></label>
+            <input id="amount" name="amount" type="number" min="1" max="<%= Number(currentUser.balance || 0) %>" step="0.01" required placeholder="0.00" class="xps-input font-mono" />
+          </div>
+          <div class="xps-field">
+            <label for="country" class="block text-sm font-semibold mb-1">Destination Country <span class="text-rose-400">*</span></label>
+            <select id="country" name="country" required class="xps-input">
+              <option value="">Select country</option>
+              <option value="United States">United States</option>
+              <option value="United Kingdom">United Kingdom</option>
+              <option value="Canada">Canada</option>
+              <option value="Germany">Germany</option>
+              <option value="France">France</option>
+              <option value="Switzerland">Switzerland</option>
+              <option value="United Arab Emirates">United Arab Emirates</option>
+              <option value="Singapore">Singapore</option>
+              <option value="Japan">Japan</option>
+              <option value="Australia">Australia</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="xps-field">
+            <label for="accountName" class="block text-sm font-semibold mb-1">Beneficiary Name <span class="text-rose-400">*</span></label>
+            <input id="accountName" name="accountName" type="text" required placeholder="Recipient Name" class="xps-input" />
+          </div>
+          <div class="xps-field">
+            <label for="bankName" class="block text-sm font-semibold mb-1">Beneficiary Bank <span class="text-rose-400">*</span></label>
+            <input id="bankName" name="bankName" type="text" required placeholder="e.g. Barclays Bank" class="xps-input" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="xps-field">
+            <label for="accountNumber" class="block text-sm font-semibold mb-1">Account / IBAN <span class="text-rose-400">*</span></label>
+            <input id="accountNumber" name="accountNumber" type="text" required placeholder="IBAN or Account #" class="xps-input font-mono" />
+          </div>
+          <div class="xps-field">
+            <label for="swiftCode" class="block text-sm font-semibold mb-1">SWIFT / BIC <span class="text-rose-400">*</span></label>
+            <input id="swiftCode" name="swiftCode" type="text" required minlength="8" maxlength="11" placeholder="BARCGB22" class="xps-input font-mono uppercase" />
+          </div>
+          <div class="xps-field">
+            <label for="routingNumber" class="block text-sm font-semibold mb-1">Routing / Sort Code <span class="text-rose-400">*</span></label>
+            <input id="routingNumber" name="routingNumber" type="text" required placeholder="021000021" class="xps-input font-mono" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="xps-field">
+            <label for="accountType" class="block text-sm font-semibold mb-1">Account Type</label>
+            <select id="accountType" name="accountType" class="xps-input">
+              <option value="Checking Account">Checking Account</option>
+              <option value="Savings Account">Savings Account</option>
+              <option value="Domiciliary Account">Domiciliary Account</option>
+              <option value="Business Account">Business Account</option>
+            </select>
+          </div>
+          <div class="xps-field">
+            <label for="narration" class="block text-sm font-semibold mb-1">Wire Purpose</label>
+            <input id="narration" name="narration" type="text" placeholder="Invoice / Family Support" class="xps-input" />
+          </div>
+        </div>
+
+        <button type="button" id="wire-otp-btn" class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+          Continue &amp; Send Wire OTP
+        </button>
+      </div>
+
+      <div id="wireStep2" class="hidden space-y-5">
+        <div class="rounded-2xl xps-surface-2 border p-4 text-sm">
+          <p class="font-bold mb-1">Authorize International Wire via OTP</p>
+          <p id="wire-otp-status" class="text-xs xps-muted">Sending 6-digit OTP to <%= currentUser.email %>...</p>
+        </div>
+
+        <div class="xps-field">
+          <label for="otpInput" class="block text-sm font-semibold mb-1.5">6-Digit OTP Code <span class="text-rose-400">*</span></label>
+          <input id="otpInput" name="otpInput" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" maxlength="6" required placeholder="000000" class="xps-input font-mono text-center text-2xl tracking-[0.4em]" />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <button type="button" id="wire-back-btn" class="px-4 py-2 rounded-full border border-[var(--xps-border)] font-semibold">Edit Wire Details</button>
+          <button type="button" id="wire-resend-btn" class="text-mint-500 font-semibold hover:underline">Resend OTP</button>
+        </div>
+
+        <button type="submit" data-loading-text="Sending Wire..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+          Authorize &amp; Send Wire
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const step1 = document.getElementById("wireStep1");
+    const step2 = document.getElementById("wireStep2");
+    const status = document.getElementById("wire-otp-status");
+
+    async function sendWireOtp() {
+      status.textContent = "Requesting 6-digit OTP...";
+      try {
+        const res = await window.xpsFetch("/account/generate-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        status.textContent = res.message || "OTP sent.";
+      } catch (err) {
+        status.textContent = err.message || "Failed to send OTP.";
+      }
+    }
+
+    document.getElementById("wire-otp-btn").addEventListener("click", function () {
+      const inputs = step1.querySelectorAll("input, select");
+      for (const el of inputs) {
+        if (!el.checkValidity()) {
+          el.reportValidity();
+          el.focus();
+          return;
+        }
+      }
+      step1.classList.add("hidden");
+      step2.classList.remove("hidden");
+      sendWireOtp();
+      document.getElementById("otpInput").focus();
+    });
+
+    document.getElementById("wire-back-btn").addEventListener("click", function () {
+      step2.classList.add("hidden");
+      step1.classList.remove("hidden");
+    });
+
+    document.getElementById("wire-resend-btn").addEventListener("click", sendWireOtp);
+  })();
+</script>
+
+<%- include('../partials/dashboard-footer') %>

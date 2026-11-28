@@ -1,0 +1,91 @@
+<%- include('../partials/header', { pageTitle: 'Security PIN Verification — XPSBank' }) %>
+<%- include('../partials/public-nav') %>
+
+<main class="min-h-[80vh] flex items-center justify-center py-12 px-4">
+  <div class="max-w-md w-full rounded-3xl xps-surface border p-6 sm:p-8 shadow-2xl">
+    <div class="text-center mb-6">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-mint-500/15 border border-mint-500/30 text-mint-500 flex items-center justify-center mb-3">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+      </div>
+      <h1 class="text-2xl font-extrabold">Enter 4-Digit Security PIN</h1>
+      <p class="text-sm xps-muted mt-1">Verify your identity for account <span class="font-mono font-semibold">#<%= accountNumber %></span></p>
+    </div>
+
+    <%- include('../partials/alert') %>
+
+    <form action="/verify-identity" method="POST" class="space-y-5">
+      <input type="hidden" name="accountNumber" value="<%= accountNumber %>" />
+      <div class="xps-field">
+        <label for="pinInput" class="block text-sm font-semibold mb-1.5">Security PIN</label>
+        <input
+          id="pinInput"
+          name="pin"
+          type="password"
+          inputmode="numeric"
+          pattern="\d{4}"
+          maxlength="4"
+          required
+          autofocus
+          placeholder="••••"
+          class="xps-input text-center font-mono text-2xl tracking-[0.5em]"
+        />
+      </div>
+
+      <!-- Secure Shuffled Keypad -->
+      <div class="grid grid-cols-3 gap-2.5 max-w-xs mx-auto">
+        <% for (let i = 0; i < 9; i++) { %>
+          <button type="button" class="pin-pad-num h-12 rounded-2xl border border-[var(--xps-border)] xps-surface-2 font-mono font-bold text-lg hover:border-mint-500 transition"></button>
+        <% } %>
+        <button type="button" id="pin-clear" class="h-12 rounded-2xl border border-[var(--xps-border)] text-rose-400 font-semibold text-sm hover:bg-rose-500/10 transition">Clear</button>
+        <button type="button" class="pin-pad-num h-12 rounded-2xl border border-[var(--xps-border)] xps-surface-2 font-mono font-bold text-lg hover:border-mint-500 transition"></button>
+        <button type="button" id="pin-back" class="h-12 rounded-2xl border border-[var(--xps-border)] xps-muted font-semibold text-sm hover:border-mint-500 transition">Del</button>
+      </div>
+
+      <button type="submit" data-loading-text="Verifying..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+        Verify &amp; Enter Dashboard
+      </button>
+    </form>
+
+    <p class="text-center text-xs xps-muted mt-5">
+      <a href="/u/signin" class="hover:text-mint-500 underline">Sign in with another account</a>
+    </p>
+  </div>
+</main>
+
+<script>
+  (function () {
+    var input = document.getElementById("pinInput");
+    var buttons = Array.from(document.querySelectorAll(".pin-pad-num"));
+    var digits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+    function shuffle() {
+      digits.sort(function () { return Math.random() - 0.5; });
+      buttons.forEach(function (btn, idx) {
+        btn.textContent = digits[idx];
+        btn.dataset.digit = digits[idx];
+      });
+    }
+    shuffle();
+
+    buttons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (input.value.length < 4) {
+          input.value += btn.dataset.digit;
+          shuffle();
+        }
+      });
+    });
+
+    document.getElementById("pin-clear").addEventListener("click", function () {
+      input.value = "";
+      shuffle();
+    });
+
+    document.getElementById("pin-back").addEventListener("click", function () {
+      input.value = input.value.slice(0, -1);
+    });
+  })();
+</script>
+
+<%- include('../partials/public-footer') %>
+<%- include('../partials/footer') %>

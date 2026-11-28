@@ -1,0 +1,146 @@
+<%- include('../partials/dashboard-header') %>
+
+<div class="max-w-2xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p class="text-xs font-mono uppercase tracking-widest text-mint-500">LOCAL RAILS</p>
+      <h1 class="text-2xl sm:text-3xl font-extrabold" data-i18n="Domestic Transfer">Domestic Transfer</h1>
+    </div>
+    <div class="px-4 py-2 rounded-2xl xps-surface border text-right">
+      <div class="text-[11px] font-mono uppercase xps-muted">Available</div>
+      <div class="font-mono font-extrabold text-mint-500">$<%= Number(currentUser.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) %></div>
+    </div>
+  </div>
+
+  <div class="rounded-3xl xps-surface border p-6 sm:p-8">
+    <form id="domestic-transfer-form" action="/account/domestic-transfer" method="POST" class="space-y-5">
+      <!-- STEP 1: TRANSFER FORM -->
+      <div id="transferForm" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="xps-field">
+            <label for="amount" class="block text-sm font-semibold mb-1">Amount (USD) <span class="text-rose-400">*</span></label>
+            <input id="amount" name="amount" type="number" min="1" max="<%= Number(currentUser.balance || 0) %>" step="0.01" required placeholder="0.00" class="xps-input font-mono" data-error="trf-amt-err" />
+            <p id="trf-amt-err" class="xps-error-msg">Enter an amount between $1 and your available balance.</p>
+          </div>
+          <div class="xps-field">
+            <label for="accountType" class="block text-sm font-semibold mb-1">Recipient Account Type <span class="text-rose-400">*</span></label>
+            <select id="accountType" name="accountType" required class="xps-input">
+              <option value="">Select type</option>
+              <option value="Checking Account">Checking Account</option>
+              <option value="Savings Account">Savings Account</option>
+              <option value="Current Account">Current Account</option>
+              <option value="Business Account">Business Account</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="xps-field">
+          <label for="accountName" class="block text-sm font-semibold mb-1">Recipient Full Name <span class="text-rose-400">*</span></label>
+          <input id="accountName" name="accountName" type="text" required placeholder="Recipient Name" class="xps-input" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="xps-field">
+            <label for="bankName" class="block text-sm font-semibold mb-1">Recipient Bank Name <span class="text-rose-400">*</span></label>
+            <input id="bankName" name="bankName" type="text" required placeholder="e.g. Chase Bank" class="xps-input" />
+          </div>
+          <div class="xps-field">
+            <label for="accountNumber" class="block text-sm font-semibold mb-1">Recipient Account Number <span class="text-rose-400">*</span></label>
+            <input id="accountNumber" name="accountNumber" type="text" inputmode="numeric" pattern="\d{6,18}" required placeholder="Account Number" class="xps-input font-mono" />
+          </div>
+        </div>
+
+        <div class="xps-field">
+          <label for="narration" class="block text-sm font-semibold mb-1">Narration / Purpose</label>
+          <textarea id="narration" name="narration" rows="3" placeholder="Optional reference note" class="xps-input"></textarea>
+        </div>
+
+        <button type="button" id="request-otp-btn" class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+          Continue &amp; Send OTP
+        </button>
+      </div>
+
+      <!-- STEP 2: OTP AUTHORIZATION -->
+      <div id="otpSection" class="hidden space-y-5">
+        <div class="rounded-2xl xps-surface-2 border p-4 text-sm">
+          <p class="font-bold mb-1">Authorize Transfer via One-Time Passcode</p>
+          <p id="otp-status-msg" class="text-xs xps-muted">Sending 6-digit OTP to <%= currentUser.email %>...</p>
+        </div>
+
+        <div class="xps-field">
+          <label for="otpInput" class="block text-sm font-semibold mb-1.5">6-Digit OTP Code <span class="text-rose-400">*</span></label>
+          <input
+            id="otpInput"
+            name="otpInput"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="\d{6}"
+            maxlength="6"
+            required
+            placeholder="000000"
+            class="xps-input font-mono text-center text-2xl tracking-[0.4em]"
+          />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <button type="button" id="back-to-details-btn" class="px-4 py-2 rounded-full border border-[var(--xps-border)] font-semibold">Edit Details</button>
+          <button type="button" id="resend-otp-btn" class="text-mint-500 font-semibold hover:underline">Resend OTP</button>
+        </div>
+
+        <button type="submit" data-loading-text="Completing Transfer..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+          Authorize &amp; Complete Transfer
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const form = document.getElementById("domestic-transfer-form");
+    const step1 = document.getElementById("transferForm");
+    const step2 = document.getElementById("otpSection");
+    const statusMsg = document.getElementById("otp-status-msg");
+    const requestBtn = document.getElementById("request-otp-btn");
+    const resendBtn = document.getElementById("resend-otp-btn");
+
+    async function sendOtp() {
+      statusMsg.textContent = "Requesting 6-digit OTP...";
+      try {
+        const res = await window.xpsFetch("/account/generate-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        statusMsg.textContent = res.message || "OTP generated.";
+      } catch (err) {
+        statusMsg.textContent = err.message || "Could not send OTP right now.";
+      }
+    }
+
+    requestBtn.addEventListener("click", function () {
+      const inputs = step1.querySelectorAll("input, select, textarea");
+      for (const el of inputs) {
+        if (!el.checkValidity()) {
+          el.reportValidity();
+          el.focus();
+          return;
+        }
+      }
+      step1.classList.add("hidden");
+      step2.classList.remove("hidden");
+      sendOtp();
+      document.getElementById("otpInput").focus();
+    });
+
+    document.getElementById("back-to-details-btn").addEventListener("click", function () {
+      step2.classList.add("hidden");
+      step1.classList.remove("hidden");
+    });
+
+    resendBtn.addEventListener("click", sendOtp);
+  })();
+</script>
+
+<%- include('../partials/dashboard-footer') %>

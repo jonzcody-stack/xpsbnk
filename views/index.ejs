@@ -1,0 +1,347 @@
+<%- include('./partials/header', { pageTitle: 'XPSBank — The Smarter Way to Bank' }) %>
+<%- include('./partials/public-nav') %>
+
+<main>
+  <!-- HERO SECTION (Obsidian Dark + Mint Accent + Lavender Secondary) -->
+  <section class="bg-obsidian-900 text-white pt-10 pb-16 sm:pt-14 sm:pb-24 px-4 sm:px-6 lg:px-8 border-b border-slate-800/80">
+    <div class="max-w-4xl mx-auto text-center">
+      <%- include('./partials/alert') %>
+
+      <!-- Interactive Neobank Phone & Card Hero Mockup -->
+      <div class="mx-auto max-w-sm mb-8 rounded-[2rem] bg-gradient-to-b from-obsidian-800 to-obsidian-950 border border-slate-800 p-5 shadow-2xl text-left">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-mint-500"></span>
+            <span class="text-xs font-bold tracking-wider uppercase text-slate-300">XPSBank App</span>
+          </div>
+          <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-mint-500/15 text-mint-500 border border-mint-500/30">FDIC-Grade Security</span>
+        </div>
+
+        <div class="rounded-2xl bg-obsidian-900/90 border border-slate-800 p-4 mb-4">
+          <div class="text-xs text-slate-400 mb-1">Total Available Balance</div>
+          <div class="text-2xl sm:text-3xl font-extrabold font-mono text-white tracking-tight">
+            <% if (currentUser) { %>
+              $<%= Number(currentUser.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %>
+            <% } else { %>
+              $48,920.50
+            <% } %>
+          </div>
+          <div class="mt-3 flex items-center justify-between text-xs text-slate-400">
+            <span>APY Savings +4.50%</span>
+            <span class="text-mint-500 font-semibold">Instant Transfers</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="rounded-xl bg-mint-500/10 border border-mint-500/25 p-3">
+            <div class="text-[11px] text-mint-400 font-semibold">VISA &amp; MASTERCARD</div>
+            <div class="text-xs text-slate-200 font-bold mt-0.5">Virtual Cards Ready</div>
+          </div>
+          <div class="rounded-xl bg-lavender-200/10 border border-lavender-200/25 p-3">
+            <div class="text-[11px] text-lavender-200 font-semibold">GLOBAL WIRES</div>
+            <div class="text-xs text-slate-200 font-bold mt-0.5">OTP Protected</div>
+          </div>
+        </div>
+      </div>
+
+      <% if (currentUser) { %>
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-mint-500/15 border border-mint-500/30 text-mint-400 text-xs font-semibold uppercase tracking-wider mb-4">
+          <span class="w-2 h-2 rounded-full bg-mint-500 animate-pulse"></span>
+          Signed in as <%= currentUser.firstName %> <%= currentUser.lastName %> (#<%= currentUser.accountNumber %>)
+        </div>
+      <% } else { %>
+        <p class="text-xs sm:text-sm font-mono uppercase tracking-widest text-mint-500 mb-3">
+          NEXT-GENERATION NEOBANKING
+        </p>
+      <% } %>
+
+      <h1 class="text-[32px] sm:text-5xl font-extrabold tracking-tight leading-[1.1] text-white uppercase">
+        <span data-i18n="THE SMARTER WAY TO BANK">THE SMARTER WAY TO</span>
+        <span class="underline decoration-mint-500 decoration-4 underline-offset-4"> BANK</span>
+      </h1>
+
+      <p class="mt-5 text-base text-slate-300 max-w-2xl mx-auto leading-relaxed">
+        Fast, flexible, and borderless banking built for how you move money today. Earn high-yield savings interest, issue instant Visa &amp; Mastercard virtual cards, and send secure domestic or global wire transfers.
+      </p>
+
+      <!-- Primary & Secondary Pill CTAs -->
+      <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <% if (currentUser) { %>
+          <a href="/account/dashboard" data-i18n="Return to Dashboard" class="px-7 py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+            Return to Dashboard
+          </a>
+          <a href="/account/virtual-card" class="px-7 py-3.5 rounded-full bg-lavender-200 text-obsidian-900 font-bold text-base xps-btn-scale">
+            Manage Cards
+          </a>
+          <a href="/account/wire-transfer" class="px-5 py-2.5 rounded-full border border-slate-700 text-slate-200 text-sm font-semibold hover:border-mint-500/60 transition">
+            Send Money
+          </a>
+          <a href="/account/history" class="px-5 py-2.5 rounded-full border border-slate-700 text-slate-200 text-sm font-semibold hover:border-mint-500/60 transition">
+            Activity
+          </a>
+        <% } else { %>
+          <a href="/u/signup" data-i18n="Open Account" class="px-7 py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+            Open Account
+          </a>
+          <a href="/u/signin" data-i18n="Sign In" class="px-7 py-3.5 rounded-full bg-lavender-200 text-obsidian-900 font-bold text-base xps-btn-scale">
+            Sign In
+          </a>
+          <a href="/personal-loans" class="px-5 py-2.5 rounded-full border border-slate-700 text-slate-200 text-sm font-semibold hover:border-mint-500/60 transition">
+            Loans &amp; Credit
+          </a>
+          <a href="/contact" class="px-5 py-2.5 rounded-full border border-slate-700 text-slate-200 text-sm font-semibold hover:border-mint-500/60 transition">
+            24/7 Support
+          </a>
+        <% } %>
+      </div>
+    </div>
+  </section>
+
+  <!-- BAND 2: WARM CREAM / LAVENDER SAVINGS SHOWCASE -->
+  <section class="bg-[#F6F5F0] text-obsidian-900 py-16 sm:py-24 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-5xl mx-auto">
+      <div class="rounded-3xl bg-lavender-100 border border-lavender-300/60 p-6 sm:p-10 mb-10 flex flex-col md:flex-row items-center gap-8">
+        <div class="w-full md:w-1/2 rounded-2xl bg-obsidian-900 text-white p-6 shadow-xl">
+          <div class="flex items-center justify-between mb-6">
+            <span class="text-xs font-mono text-mint-500 uppercase tracking-wider">XPS Vault</span>
+            <span class="px-2.5 py-1 rounded-full bg-mint-500/20 text-mint-400 text-xs font-bold">+4.50% APY</span>
+          </div>
+          <div class="text-3xl font-extrabold font-mono mb-2">$24,500.00</div>
+          <p class="text-xs text-slate-400 mb-6">Monthly interest payout: +$91.87 credited automatically</p>
+          <div class="h-2 rounded-full bg-obsidian-800 overflow-hidden">
+            <div class="h-full w-3/4 bg-mint-500 rounded-full"></div>
+          </div>
+        </div>
+        <div class="w-full md:w-1/2 text-left">
+          <p class="text-xs font-mono uppercase tracking-widest text-slate-600 mb-2">SAVE</p>
+          <h2 class="text-[32px] sm:text-[42px] font-extrabold tracking-tight leading-tight text-obsidian-900 uppercase mb-4">
+            SAVE WITH UP TO 4.50% INTEREST
+          </h2>
+          <p class="text-base text-slate-700 leading-relaxed mb-6">
+            XPSBank doesn't just make payments effortless — we help your money grow. Open a savings or checking account and earn competitive yields from day one with full deposit transparency.
+          </p>
+          <a href="<%= currentUser ? '/account/fund-account' : '/u/signup' %>" class="inline-flex items-center px-6 py-3 rounded-full bg-obsidian-900 text-white font-bold text-sm xps-btn-scale">
+            <%= currentUser ? 'Fund Account' : 'Start Saving' %>
+          </a>
+        </div>
+      </div>
+
+      <!-- BAND 3: FLEXIBLE TRANSFERS & CARDS -->
+      <div class="rounded-3xl bg-white border border-slate-200 p-6 sm:p-10 flex flex-col md:flex-row-reverse items-center gap-8">
+        <div class="w-full md:w-1/2 grid grid-cols-1 gap-3">
+          <div class="rounded-2xl bg-obsidian-900 text-white p-5 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-mono text-mint-500 uppercase">VISA VIRTUAL</div>
+              <div class="font-mono text-lg font-bold tracking-widest mt-1">•••• •••• •••• 4821</div>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-mint-500 text-obsidian-900 text-xs font-extrabold">ACTIVE</span>
+          </div>
+          <div class="rounded-2xl bg-gradient-to-r from-[#171923] to-[#261B33] text-white p-5 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-mono text-amber-300 uppercase">MASTERCARD WORLD</div>
+              <div class="font-mono text-lg font-bold tracking-widest mt-1">•••• •••• •••• 9104</div>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-lavender-200 text-obsidian-900 text-xs font-extrabold">INSTANT</span>
+          </div>
+        </div>
+        <div class="w-full md:w-1/2 text-left">
+          <p class="text-xs font-mono uppercase tracking-widest text-slate-600 mb-2">PAY &amp; TRANSFER</p>
+          <h2 class="text-[32px] sm:text-[42px] font-extrabold tracking-tight leading-tight text-obsidian-900 uppercase mb-4">
+            FLEXIBLE PAYMENTS, ON YOUR TERMS
+          </h2>
+          <p class="text-base text-slate-700 leading-relaxed mb-6">
+            Pay online with virtual Visa and Mastercard cards, send domestic ACH transfers, or execute SWIFT wire transfers protected by real-time 6-digit OTP verification.
+          </p>
+          <a href="<%= currentUser ? '/account/virtual-card' : '/online-banking' %>" class="inline-flex items-center px-6 py-3 rounded-full border-2 border-obsidian-900 text-obsidian-900 font-bold text-sm hover:bg-obsidian-900 hover:text-white transition">
+            <%= currentUser ? 'Open Virtual Cards' : 'Explore Cards & Transfers' %>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BAND 4: DARK APP SHOWCASE -->
+  <section class="bg-obsidian-900 text-white py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-y border-slate-800/80">
+    <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
+      <div>
+        <p class="text-xs font-mono uppercase tracking-widest text-mint-500 mb-2">XPSBANK PLATFORM</p>
+        <h2 class="text-[32px] sm:text-5xl font-extrabold tracking-tight leading-tight uppercase mb-4">
+          ONE APP — SMARTER BANKING
+        </h2>
+        <p class="text-base text-slate-300 leading-relaxed mb-7">
+          XPSBank puts you in total control of your accounts, deposits, global transfers, and loans. Track every transaction timestamped to the second, manage your PIN and password, and freeze cards in one tap.
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <% if (currentUser) { %>
+            <a href="/account/dashboard" class="px-6 py-3 rounded-full bg-mint-500 text-obsidian-900 font-bold text-sm xps-btn-scale">Go to Dashboard</a>
+            <a href="/account/profile" class="px-6 py-3 rounded-full border border-slate-700 text-white font-semibold text-sm hover:border-mint-500 transition">Profile &amp; Security</a>
+          <% } else { %>
+            <a href="/u/signup" class="px-6 py-3 rounded-full bg-mint-500 text-obsidian-900 font-bold text-sm xps-btn-scale">Open Free Account</a>
+            <a href="/u/signin" class="px-6 py-3 rounded-full border border-slate-700 text-white font-semibold text-sm hover:border-mint-500 transition">Sign In</a>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="rounded-3xl bg-obsidian-800 border border-slate-700/80 p-6 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-700/70">
+          <span class="text-sm font-bold text-white">Live Activity Feed</span>
+          <span class="text-xs font-mono text-mint-500">Real-Time</span>
+        </div>
+        <div class="flex items-center justify-between p-3.5 rounded-2xl bg-obsidian-900/90 border border-slate-800">
+          <div>
+            <p class="text-sm font-bold text-white">SWIFT Wire — London</p>
+            <p class="text-xs text-slate-400 font-mono">Completed &bull; Ref #WIR-9024</p>
+          </div>
+          <span class="font-mono font-bold text-rose-400">-$2,400.00</span>
+        </div>
+        <div class="flex items-center justify-between p-3.5 rounded-2xl bg-obsidian-900/90 border border-slate-800">
+          <div>
+            <p class="text-sm font-bold text-white">USDT (TRC-20) Deposit</p>
+            <p class="text-xs text-slate-400 font-mono">Verified &bull; Instant Credit</p>
+          </div>
+          <span class="font-mono font-bold text-mint-500">+$8,500.00</span>
+        </div>
+        <div class="flex items-center justify-between p-3.5 rounded-2xl bg-obsidian-900/90 border border-slate-800">
+          <div>
+            <p class="text-sm font-bold text-white">Mastercard Virtual Issued</p>
+            <p class="text-xs text-slate-400 font-mono">Limit $10,000 &bull; Active</p>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded-full bg-mint-500/15 text-mint-400 font-bold">Active</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BAND 5: WHY XPSBANK (Pastel Cards matching Qliro reference + 24px padding + 28px outline SVG icons) -->
+  <section class="bg-[#F6F5F0] text-obsidian-900 py-16 sm:py-24 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-5xl mx-auto">
+      <div class="text-center max-w-2xl mx-auto mb-12">
+        <h2 class="text-[32px] sm:text-5xl font-extrabold tracking-tight uppercase text-obsidian-900 mb-3">
+          WHY XPSBANK
+        </h2>
+        <p class="text-base text-slate-600">
+          See why individuals and businesses choose XPSBank for everyday banking, global wires, and virtual cards.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <article class="rounded-3xl bg-cream-100 p-6 text-left border border-amber-200/70">
+          <svg class="w-7 h-7 text-obsidian-900 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <h3 class="text-lg font-extrabold uppercase tracking-tight mb-2">Everything in One Place</h3>
+          <p class="text-base text-slate-700 leading-relaxed">Manage balances, domestic transfers, SWIFT wires, loans, and virtual cards from one unified dark-mode dashboard.</p>
+        </article>
+
+        <article class="rounded-3xl bg-peach-100 p-6 text-left border border-rose-200/70">
+          <svg class="w-7 h-7 text-obsidian-900 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+          </svg>
+          <h3 class="text-lg font-extrabold uppercase tracking-tight mb-2">Multi-Layer Security</h3>
+          <p class="text-base text-slate-700 leading-relaxed">Protected by 4-digit security PINs, 6-digit email OTP transfer checks, instant card freeze, and encrypted sessions.</p>
+        </article>
+
+        <article class="rounded-3xl bg-lavender-100 p-6 text-left border border-indigo-200/70">
+          <svg class="w-7 h-7 text-obsidian-900 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
+          </svg>
+          <h3 class="text-lg font-extrabold uppercase tracking-tight mb-2">Visa &amp; Mastercard</h3>
+          <p class="text-base text-slate-700 leading-relaxed">Generate virtual Visa or Mastercard debit cards instantly with real-time CVV, expiry, and spending controls.</p>
+        </article>
+
+        <article class="rounded-3xl bg-[#E2FAEE] p-6 text-left border border-emerald-200/70">
+          <svg class="w-7 h-7 text-obsidian-900 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <h3 class="text-lg font-extrabold uppercase tracking-tight mb-2">Full Audit Receipts</h3>
+          <p class="text-base text-slate-700 leading-relaxed">Every transfer, deposit, and withdrawal includes exact timestamps, reference IDs, recipient banks, and email receipts.</p>
+        </article>
+
+        <article class="rounded-3xl bg-cream-100 p-6 text-left border border-amber-200/70">
+          <svg class="w-7 h-7 text-obsidian-900 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3" />
+          </svg>
+          <h3 class="text-lg font-extrabold uppercase tracking-tight mb-2">Crypto &amp; Bank Rails</h3>
+          <p class="text-base text-slate-700 leading-relaxed">Fund with Bitcoin, USDT, or Ethereum and withdraw seamlessly to external bank accounts or digital wallets.</p>
+        </article>
+
+        <article class="rounded-3xl bg-peach-100 p-6 text-left border border-rose-200/70">
+          <svg class="w-7 h-7 text-obsidian-900 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 8.511c.884.284 1.5 1.128 1.5 2.097v4.286c0 1.136-.847 2.1-1.98 2.193-.34.027-.68.052-1.02.072v3.091l-3-3c-1.354 0-2.694-.055-4.02-.163a2.115 2.115 0 01-.825-.242m9.345-8.334a2.126 2.126 0 00-.476-.095 48.64 48.64 0 00-8.048 0c-1.131.094-1.976 1.057-1.976 2.192v4.286c0 .837.46 1.58 1.155 1.951m9.345-8.334V6.637c0-1.621-1.152-3.026-2.76-3.235A48.455 48.455 0 0011.25 3c-2.115 0-4.198.137-6.24.402-1.608.209-2.76 1.614-2.76 3.235v6.226c0 1.621 1.152 3.026 2.76 3.235.577.075 1.157.14 1.74.194V21l4.155-4.155" />
+          </svg>
+          <h3 class="text-lg font-extrabold uppercase tracking-tight mb-2">Dedicated Support</h3>
+          <p class="text-base text-slate-700 leading-relaxed">24/7 customer assistance and a personal account manager ready whenever you need guidance or higher limits.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- BAND 6: SUPPORT + FAQ -->
+  <section class="bg-obsidian-900 text-white py-16 sm:py-24 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-4xl mx-auto">
+      <div class="text-center mb-12">
+        <p class="text-xs font-mono uppercase tracking-widest text-mint-500 mb-2">CUSTOMER SUPPORT</p>
+        <h2 class="text-[32px] sm:text-5xl font-extrabold tracking-tight uppercase mb-3">
+          NEED HELP? WE'RE HERE 24/7
+        </h2>
+        <p class="text-base text-slate-300 max-w-xl mx-auto">
+          Questions about transfers, virtual cards, or business loans? Our support desk and account managers are always available.
+        </p>
+      </div>
+
+      <div class="space-y-3 mb-12">
+        <details class="xps-faq rounded-2xl bg-obsidian-800 border border-slate-800 p-5 text-left">
+          <summary class="flex items-center justify-between font-bold text-base text-white">
+            <span>How fast do domestic and international transfers process?</span>
+            <span class="xps-faq-icon text-mint-500 text-xl font-mono">+</span>
+          </summary>
+          <p class="mt-3 text-base text-slate-300 leading-relaxed">
+            Once authorized with your 6-digit email OTP, domestic transfers and international SWIFT wires are processed immediately with a full timestamped receipt and reference ID.
+          </p>
+        </details>
+
+        <details class="xps-faq rounded-2xl bg-obsidian-800 border border-slate-800 p-5 text-left">
+          <summary class="flex items-center justify-between font-bold text-base text-white">
+            <span>Can I choose between Visa and Mastercard virtual cards?</span>
+            <span class="xps-faq-icon text-mint-500 text-xl font-mono">+</span>
+          </summary>
+          <p class="mt-3 text-base text-slate-300 leading-relaxed">
+            Yes. From your Virtual Card studio, you can issue either an XPSBank Visa or Mastercard virtual card, view your card number and CVV, copy details, or freeze/unfreeze your card anytime.
+          </p>
+        </details>
+
+        <details class="xps-faq rounded-2xl bg-obsidian-800 border border-slate-800 p-5 text-left">
+          <summary class="flex items-center justify-between font-bold text-base text-white">
+            <span>How do I sign in after opening an XPSBank account?</span>
+            <span class="xps-faq-icon text-mint-500 text-xl font-mono">+</span>
+          </summary>
+          <p class="mt-3 text-base text-slate-300 leading-relaxed">
+            Immediately after registration, your unique 9-digit XPSBank Account Number is shown on screen and sent via email. You can sign in with either your Account Number or Email plus your password and 4-digit PIN.
+          </p>
+        </details>
+      </div>
+
+      <!-- Warm Cream Final CTA Band (matching Qliro bottom band) -->
+      <div class="rounded-3xl bg-cream-100 text-obsidian-900 p-8 sm:p-10 text-center">
+        <h2 class="text-[28px] sm:text-4xl font-extrabold uppercase tracking-tight mb-3">
+          BANK WITH XPSBANK TODAY
+        </h2>
+        <p class="text-base text-slate-700 mb-6 max-w-xl mx-auto">
+          Fast, transparent, and built for modern personal &amp; business finance.
+        </p>
+        <div class="flex flex-wrap justify-center gap-3">
+          <% if (currentUser) { %>
+            <a href="/account/dashboard" class="px-7 py-3.5 rounded-full bg-obsidian-900 text-white font-bold text-sm xps-btn-scale">Return to Dashboard</a>
+            <a href="/account/profile" class="px-7 py-3.5 rounded-full border-2 border-obsidian-900 text-obsidian-900 font-bold text-sm hover:bg-obsidian-900 hover:text-white transition">Account Settings</a>
+          <% } else { %>
+            <a href="/u/signup" class="px-7 py-3.5 rounded-full bg-obsidian-900 text-white font-bold text-sm xps-btn-scale">Open Account Now</a>
+            <a href="/contact" class="px-7 py-3.5 rounded-full border-2 border-obsidian-900 text-obsidian-900 font-bold text-sm hover:bg-obsidian-900 hover:text-white transition">Contact Support</a>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<%- include('./partials/public-footer') %>
+<%- include('./partials/footer') %>

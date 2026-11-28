@@ -1,0 +1,192 @@
+<%- include('../partials/dashboard-header') %>
+
+<%
+  const fmtMoney = (val) => '$' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const txns = Array.isArray(currentUser.transactions) ? [...currentUser.transactions].reverse() : [];
+  const recentTxns = txns.slice(0, 6);
+  const cardBrand = (currentUser.card && currentUser.card.cardBrand) ? currentUser.card.cardBrand : 'visa';
+  const cardStatus = (currentUser.card && currentUser.card.cardStatus) ? currentUser.card.cardStatus : 'inactive';
+  const cardLast4 = (currentUser.card && currentUser.card.cardNumber) ? String(currentUser.card.cardNumber).slice(-4) : '••••';
+%>
+
+<div class="space-y-6">
+  <!-- Top Hero Balance + Card Snapshot -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <!-- Primary Balance Card -->
+    <section class="lg:col-span-2 rounded-3xl bg-obsidian-900 text-white border border-slate-800 p-6 sm:p-7 relative overflow-hidden shadow-xl">
+      <div class="absolute -right-16 -top-16 w-56 h-56 rounded-full bg-mint-500/10 blur-2xl pointer-events-none"></div>
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div>
+          <p class="text-xs font-mono uppercase tracking-widest text-mint-500" data-i18n="Available Balance">Available Balance</p>
+          <h1 class="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight mt-1">
+            <%= fmtMoney(currentUser.balance) %>
+          </h1>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="px-3 py-1 rounded-full bg-obsidian-800 border border-slate-700 text-xs font-mono text-slate-300">
+            <%= currentUser.currency || 'USD' %> &bull; <%= currentUser.accountType || 'Savings' %>
+          </span>
+          <% if (currentUser.isVerified) { %>
+            <span class="px-3 py-1 rounded-full bg-mint-500/15 border border-mint-500/30 text-mint-400 text-xs font-bold">Verified</span>
+          <% } else { %>
+            <span class="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold">Unverified Email</span>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-slate-800/90">
+        <div>
+          <p class="text-xs text-slate-400" data-i18n="Account Number">Account Number</p>
+          <div class="flex items-center gap-2 mt-0.5">
+            <span class="font-mono text-base font-bold tracking-wider"><%= currentUser.accountNumber %></span>
+            <button type="button" onclick="navigator.clipboard?.writeText('<%= currentUser.accountNumber %>'); this.textContent='Copied';" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-obsidian-800 hover:bg-mint-500 hover:text-obsidian-900 transition">Copy</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2.5">
+          <a href="/account/fund-account" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-sm xps-btn-scale">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+            <span data-i18n="Deposit">Deposit</span>
+          </a>
+          <a href="/account/domestic-transfer" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-lavender-200 text-obsidian-900 font-bold text-sm xps-btn-scale">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25"/></svg>
+            <span data-i18n="Transfer">Transfer</span>
+          </a>
+          <a href="/account/withdraw" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-slate-700 text-white font-semibold text-sm hover:border-mint-500 transition">
+            <span data-i18n="Withdraw">Withdraw</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Virtual Card Preview Widget -->
+    <section class="rounded-3xl xps-surface border p-6 flex flex-col justify-between">
+      <div class="flex items-center justify-between mb-4">
+        <span class="text-xs font-mono uppercase tracking-wider xps-muted">Virtual Card</span>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase <%= cardStatus === 'active' ? 'bg-mint-500/15 text-mint-500' : cardStatus === 'frozen' ? 'bg-sky-500/15 text-sky-400' : 'bg-amber-500/15 text-amber-400' %>">
+          <%= cardStatus %>
+        </span>
+      </div>
+
+      <div class="rounded-2xl p-4 text-white mb-4 <%= cardBrand === 'mastercard' ? 'bg-gradient-to-br from-[#1C1629] via-[#11131C] to-[#2B192E]' : 'bg-gradient-to-br from-[#0F172A] via-[#11131C] to-[#0B2922]' %> border border-white/10">
+        <div class="flex items-center justify-between mb-5">
+          <span class="text-xs font-mono text-slate-300">XPSBank</span>
+          <span class="font-extrabold text-sm uppercase tracking-wider <%= cardBrand === 'mastercard' ? 'text-amber-300' : 'text-mint-400' %>"><%= cardBrand %></span>
+        </div>
+        <div class="font-mono text-base tracking-widest mb-3">
+          •••• •••• •••• <%= cardStatus === 'active' || cardStatus === 'frozen' ? cardLast4 : 'XXXX' %>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span><%= (currentUser.card?.cardHolder || currentUser.fullName).toUpperCase() %></span>
+          <span>Limit <%= fmtMoney(currentUser.card?.cardLimit || 10000) %></span>
+        </div>
+      </div>
+
+      <a href="/account/virtual-card" class="w-full text-center py-2.5 rounded-full border border-[var(--xps-border)] text-sm font-semibold hover:border-mint-500 hover:text-mint-500 transition">
+        Manage Visa / Mastercard
+      </a>
+    </section>
+  </div>
+
+  <!-- Stats Grid -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="rounded-2xl xps-surface border p-5">
+      <p class="text-xs font-mono uppercase xps-muted">Total Deposited</p>
+      <p class="text-2xl font-extrabold font-mono mt-1.5 text-mint-500"><%= fmtMoney(currentUser.totalDeposit) %></p>
+    </div>
+    <div class="rounded-2xl xps-surface border p-5">
+      <p class="text-xs font-mono uppercase xps-muted">Total Withdrawn</p>
+      <p class="text-2xl font-extrabold font-mono mt-1.5"><%= fmtMoney(currentUser.totalWithdrawn) %></p>
+    </div>
+    <div class="rounded-2xl xps-surface border p-5">
+      <p class="text-xs font-mono uppercase xps-muted" data-i18n="Account Type">Account Type</p>
+      <p class="text-2xl font-extrabold mt-1.5 capitalize"><%= currentUser.accountType || 'Savings' %></p>
+    </div>
+    <div class="rounded-2xl xps-surface border p-5">
+      <p class="text-xs font-mono uppercase xps-muted">Transactions Logged</p>
+      <p class="text-2xl font-extrabold font-mono mt-1.5"><%= txns.length %></p>
+    </div>
+  </div>
+
+  <!-- Quick Actions -->
+  <section>
+    <h2 class="text-sm font-mono uppercase tracking-wider xps-muted mb-3" data-i18n="Quick Actions">Quick Actions</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <a href="/account/fund-account" class="rounded-2xl xps-surface border p-4 hover:border-mint-500/60 transition flex flex-col gap-2">
+        <span class="w-9 h-9 rounded-xl bg-mint-500/15 text-mint-500 flex items-center justify-center font-bold">+</span>
+        <span class="text-sm font-bold" data-i18n="Online Deposit">Fund Account</span>
+      </a>
+      <a href="/account/domestic-transfer" class="rounded-2xl xps-surface border p-4 hover:border-mint-500/60 transition flex flex-col gap-2">
+        <span class="w-9 h-9 rounded-xl bg-lavender-200/20 text-lavender-300 flex items-center justify-center font-bold">&nearr;</span>
+        <span class="text-sm font-bold" data-i18n="Domestic Transfer">Domestic</span>
+      </a>
+      <a href="/account/wire-transfer" class="rounded-2xl xps-surface border p-4 hover:border-mint-500/60 transition flex flex-col gap-2">
+        <span class="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center font-bold">&#127760;</span>
+        <span class="text-sm font-bold" data-i18n="Wire Transfer">Wire Transfer</span>
+      </a>
+      <a href="/account/virtual-card" class="rounded-2xl xps-surface border p-4 hover:border-mint-500/60 transition flex flex-col gap-2">
+        <span class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center font-bold">&#128179;</span>
+        <span class="text-sm font-bold" data-i18n="Virtual Card">Virtual Cards</span>
+      </a>
+      <a href="/account/loan" class="rounded-2xl xps-surface border p-4 hover:border-mint-500/60 transition flex flex-col gap-2">
+        <span class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center font-bold">$</span>
+        <span class="text-sm font-bold" data-i18n="Loans & Mortgages">Apply Loan</span>
+      </a>
+      <a href="/account/profile" class="rounded-2xl xps-surface border p-4 hover:border-mint-500/60 transition flex flex-col gap-2">
+        <span class="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center font-bold">&#9881;</span>
+        <span class="text-sm font-bold" data-i18n="Profile & Security">Security &amp; PIN</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- Recent Transactions -->
+  <section class="rounded-3xl xps-surface border p-6">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h2 class="text-lg font-extrabold" data-i18n="Recent Transactions">Recent Transactions</h2>
+        <p class="text-xs xps-muted">Latest account activity with timestamps &amp; references</p>
+      </div>
+      <a href="/account/history" data-i18n="View All" class="text-xs font-bold px-4 py-2 rounded-full bg-[var(--xps-surface-2)] border border-[var(--xps-border)] hover:border-mint-500 transition">
+        View All
+      </a>
+    </div>
+
+    <% if (recentTxns.length === 0) { %>
+      <div class="py-10 text-center xps-muted text-sm">
+        No transactions yet. Make a deposit or transfer to see live activity here.
+      </div>
+    <% } else { %>
+      <div class="divide-y divide-[var(--xps-border)]">
+        <% recentTxns.forEach(function(txn) {
+          const dt = txn.date ? new Date(txn.date) : new Date();
+          const isInflow = ['credit', 'deposit'].includes(txn.type);
+          const st = txn.status || 'completed';
+        %>
+          <div class="py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm truncate"><%= txn.description || txn.category || txn.type %></span>
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[var(--xps-surface-2)] xps-muted"><%= txn.reference || 'XPS' %></span>
+              </div>
+              <div class="text-xs xps-muted mt-0.5 font-mono">
+                <%= dt.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) %> &bull;
+                <%= dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) %>
+                <% if (txn.channel) { %> &bull; <%= txn.channel %><% } %>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="font-mono font-extrabold text-sm <%= isInflow ? 'text-mint-500' : '' %>">
+                <%= isInflow ? '+' : '-' %><%= fmtMoney(txn.amount) %>
+              </div>
+              <span class="inline-block mt-0.5 text-[11px] font-bold uppercase px-2 py-0.5 rounded-full <%= ['completed','approved','verified'].includes(st) ? 'bg-mint-500/15 text-mint-500' : st === 'pending' ? 'bg-amber-500/15 text-amber-400' : 'bg-rose-500/15 text-rose-400' %>">
+                <%= st %>
+              </span>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+    <% } %>
+  </section>
+</div>
+
+<%- include('../partials/dashboard-footer') %>

@@ -1,0 +1,31 @@
+<%- include('../partials/header', { pageTitle: 'Reset Password — XPSBank' }) %>
+<%- include('../partials/public-nav') %>
+
+<main class="min-h-[75vh] flex items-center justify-center py-12 px-4">
+  <div class="max-w-md w-full rounded-3xl xps-surface border p-6 sm:p-8 shadow-2xl">
+    <div class="text-center mb-6">
+      <p class="text-xs font-mono uppercase tracking-widest text-mint-500 mb-1.5">SECURITY UPDATE</p>
+      <h1 class="text-2xl font-extrabold">Set New Password</h1>
+      <p class="text-sm xps-muted mt-1">Choose a strong new password for your XPSBank account.</p>
+    </div>
+
+    <%- include('../partials/alert') %>
+
+    <form action="/reset/<%= token %>" method="POST" class="space-y-4">
+      <div class="xps-field">
+        <label for="password" class="block text-sm font-semibold mb-1">New Password</label>
+        <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters" class="xps-input" />
+      </div>
+      <div class="xps-field">
+        <label for="confirm" class="block text-sm font-semibold mb-1">Confirm New Password</label>
+        <input type="password" id="confirm" name="confirm" required minlength="8" autocomplete="new-password" placeholder="Repeat new password" class="xps-input" />
+      </div>
+      <button type="submit" data-loading-text="Updating Password..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+        Update Password
+      </button>
+    </form>
+  </div>
+</main>
+
+<%- include('../partials/public-footer') %>
+<%- include('../partials/footer') %>

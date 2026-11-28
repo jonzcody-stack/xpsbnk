@@ -1,0 +1,25 @@
+<%- include('../../partials/dashboard-header') %>
+
+<div class="max-w-xl mx-auto space-y-6">
+  <div>
+    <p class="text-xs font-mono uppercase tracking-widest text-mint-500">PAYOUTS</p>
+    <h1 class="text-2xl sm:text-3xl font-extrabold" data-i18n="Withdraw">Withdraw Funds</h1>
+    <p class="text-sm xps-muted mt-1">Choose how you'd like to withdraw from your XPSBank balance.</p>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <a href="/account/withdraw/bank" class="rounded-3xl xps-surface border p-6 hover:border-mint-500 transition block">
+      <div class="w-11 h-11 rounded-2xl bg-mint-500/15 text-mint-500 flex items-center justify-center font-bold mb-4">🏦</div>
+      <h2 class="text-lg font-extrabold mb-1">Bank Account</h2>
+      <p class="text-sm xps-muted">Withdraw via ACH or domestic bank routing directly to your linked bank.</p>
+    </a>
+
+    <a href="/account/withdraw/crypto" class="rounded-3xl xps-surface border p-6 hover:border-mint-500 transition block">
+      <div class="w-11 h-11 rounded-2xl bg-lavender-200/20 text-lavender-300 flex items-center justify-center font-bold mb-4">₿</div>
+      <h2 class="text-lg font-extrabold mb-1">Cryptocurrency</h2>
+      <p class="text-sm xps-muted">Send funds to an external Bitcoin, USDT, or Ethereum wallet address.</p>
+    </a>
+  </div>
+</div>
+
+<%- include('../../partials/dashboard-footer') %>

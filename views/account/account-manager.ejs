@@ -1,0 +1,34 @@
+<%- include('../partials/dashboard-header') %>
+
+<div class="max-w-3xl mx-auto space-y-6">
+  <div>
+    <p class="text-xs font-mono uppercase tracking-widest text-mint-500">DEDICATED CONCIERGE</p>
+    <h1 class="text-2xl sm:text-3xl font-extrabold" data-i18n="Account Manager">Account Manager</h1>
+    <p class="text-sm xps-muted mt-1">Your personal XPSBank relationship specialist for wire limits, loans, and priority support.</p>
+  </div>
+
+  <div class="rounded-3xl bg-obsidian-900 text-white border border-slate-800 p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+    <div class="flex items-center gap-4">
+      <div class="w-16 h-16 rounded-2xl bg-mint-500 text-obsidian-900 font-black text-xl flex items-center justify-center">
+        PM
+      </div>
+      <div>
+        <h2 class="text-xl font-extrabold">Peter Mitchell</h2>
+        <p class="text-sm text-slate-300">Senior Private Banking Advisor</p>
+        <p class="text-xs font-mono text-mint-500 mt-1">support@xpsbank.com</p>
+      </div>
+    </div>
+    <a href="mailto:support@xpsbank.com?subject=XPSBank%20Priority%20Support%20-%20Account%20<%= currentUser.accountNumber %>" class="px-6 py-3 rounded-full bg-mint-500 text-obsidian-900 font-bold text-sm xps-btn-scale">
+      Email Account Manager
+    </a>
+  </div>
+
+  <div class="rounded-3xl xps-surface border p-6 divide-y divide-[var(--xps-border)] text-sm">
+    <div class="py-3.5 flex justify-between"><span class="xps-muted">Direct Desk Phone</span><span class="font-mono font-bold">+1 (424) 529-5522</span></div>
+    <div class="py-3.5 flex justify-between"><span class="xps-muted">Account Tier</span><span class="font-bold capitalize"><%= currentUser.accountType || 'Savings' %> Premier</span></div>
+    <div class="py-3.5 flex justify-between"><span class="xps-muted">Daily Transfer Limit</span><span class="font-mono font-bold text-mint-500">$1,500,000.00</span></div>
+    <div class="py-3.5 flex justify-between"><span class="xps-muted">Account Status</span><span class="font-bold <%= currentUser.transactionsDisabled ? 'text-amber-400' : 'text-mint-500' %>"><%= currentUser.transactionsDisabled ? 'Transactions Restricted' : 'Active & Good Standing' %></span></div>
+  </div>
+</div>
+
+<%- include('../partials/dashboard-footer') %>

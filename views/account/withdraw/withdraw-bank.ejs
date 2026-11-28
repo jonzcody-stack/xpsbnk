@@ -1,0 +1,42 @@
+<%- include('../../partials/dashboard-header') %>
+
+<div class="max-w-xl mx-auto space-y-6">
+  <div class="flex items-center justify-between">
+    <div>
+      <p class="text-xs font-mono uppercase tracking-widest text-mint-500">BANK WITHDRAWAL</p>
+      <h1 class="text-2xl font-extrabold">Withdraw to Bank</h1>
+    </div>
+    <div class="text-right">
+      <div class="text-xs xps-muted">Available</div>
+      <div class="font-mono font-bold text-mint-500">$<%= Number(currentUser.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) %></div>
+    </div>
+  </div>
+
+  <div class="rounded-3xl xps-surface border p-6 sm:p-8">
+    <form action="/account/withdraw/bank" method="POST" class="space-y-4">
+      <div class="xps-field">
+        <label for="bank" class="block text-sm font-semibold mb-1">Destination Bank Name <span class="text-rose-400">*</span></label>
+        <input id="bank" name="bank" type="text" required placeholder="e.g. Bank of America" class="xps-input" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="xps-field">
+          <label for="accountNumber" class="block text-sm font-semibold mb-1">Account Number <span class="text-rose-400">*</span></label>
+          <input id="accountNumber" name="accountNumber" type="text" inputmode="numeric" required placeholder="Account Number" class="xps-input font-mono" />
+        </div>
+        <div class="xps-field">
+          <label for="routingNumber" class="block text-sm font-semibold mb-1">Routing Number <span class="text-rose-400">*</span></label>
+          <input id="routingNumber" name="routingNumber" type="text" inputmode="numeric" required placeholder="Routing Number" class="xps-input font-mono" />
+        </div>
+      </div>
+      <div class="xps-field">
+        <label for="amount" class="block text-sm font-semibold mb-1">Amount (USD) <span class="text-rose-400">*</span></label>
+        <input id="amount" name="amount" type="number" min="1" max="<%= Number(currentUser.balance || 0) %>" step="0.01" required placeholder="0.00" class="xps-input font-mono" />
+      </div>
+      <button type="submit" data-loading-text="Processing Withdrawal..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+        Complete Bank Withdrawal
+      </button>
+    </form>
+  </div>
+</div>
+
+<%- include('../../partials/dashboard-footer') %>

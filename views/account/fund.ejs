@@ -1,0 +1,87 @@
+<%- include('../partials/dashboard-header') %>
+
+<div class="max-w-3xl mx-auto space-y-6">
+  <div>
+    <p class="text-xs font-mono uppercase tracking-widest text-mint-500">ONLINE DEPOSIT</p>
+    <h1 class="text-2xl sm:text-3xl font-extrabold" data-i18n="Online Deposit">Fund Your XPSBank Account</h1>
+    <p class="text-sm xps-muted mt-1">Select a crypto deposit network below, copy the wallet address, and submit your transaction reference.</p>
+  </div>
+
+  <div class="rounded-3xl xps-surface border p-6 space-y-6">
+    <div>
+      <h2 class="text-sm font-mono uppercase tracking-wider xps-muted mb-3">1. Choose Payment Network &amp; Copy Address</h2>
+      <div id="copied-text" class="text-xs font-semibold text-mint-500 mb-3 min-h-[1rem]" role="status"></div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <% [
+          { name: 'Bitcoin (BTC)', addr: 'bc1qsv4m57ldyxu3nfnn57v7y0utmp5wplu3vpy8m8', tag: 'BTC Network' },
+          { name: 'USDT (TRC-20)', addr: 'TUQH6g13gFKPTj9rzyGUDPQpp47GQPCGvW', tag: 'TRON Network' },
+          { name: 'USDT (ERC-20)', addr: '0xd94D0A4aE4F29bf408c48d8217fB53cb68a11Db9', tag: 'Ethereum Network' },
+          { name: 'Ethereum (ETH)', addr: '0xd94D0A4aE4F29bf408c48d8217fB53cb68a11Db9', tag: 'Mainnet ETH' }
+        ].forEach(function(w) { %>
+          <button
+            type="button"
+            onclick="selectDepositMethod('<%= w.name %>', '<%= w.addr %>', this)"
+            class="deposit-method-btn text-left p-4 rounded-2xl border border-[var(--xps-border)] xps-surface-2 hover:border-mint-500/70 transition"
+          >
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-bold text-sm"><%= w.name %></span>
+              <span class="text-[11px] font-mono xps-muted"><%= w.tag %></span>
+            </div>
+            <p class="font-mono text-xs break-all text-mint-500"><%= w.addr %></p>
+          </button>
+        <% }); %>
+      </div>
+    </div>
+
+    <form action="/account/fund-account" method="POST" class="space-y-4 pt-4 border-t border-[var(--xps-border)]">
+      <h2 class="text-sm font-mono uppercase tracking-wider xps-muted">2. Submit Deposit Confirmation</h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="xps-field">
+          <label for="amount" class="block text-sm font-semibold mb-1">Amount (USD) <span class="text-rose-400">*</span></label>
+          <input id="amount" name="amount" type="number" min="50" step="0.01" required placeholder="Minimum $50.00" class="xps-input font-mono" data-error="fund-amt-err" />
+          <p id="fund-amt-err" class="xps-error-msg">Minimum deposit is $50.00.</p>
+        </div>
+
+        <div class="xps-field">
+          <label for="method" class="block text-sm font-semibold mb-1">Selected Network <span class="text-rose-400">*</span></label>
+          <input id="method" name="method" type="text" required readonly placeholder="Select a network above" class="xps-input" data-error="fund-method-err" />
+          <p id="fund-method-err" class="xps-error-msg">Please select a payment network above.</p>
+        </div>
+      </div>
+
+      <div class="xps-field">
+        <label for="address" class="block text-sm font-semibold mb-1">Deposit Wallet Address <span class="text-rose-400">*</span></label>
+        <input id="address" name="address" type="text" required readonly placeholder="Auto-filled when you click a network" class="xps-input font-mono text-xs" />
+      </div>
+
+      <div class="xps-field">
+        <label for="hash" class="block text-sm font-semibold mb-1">Transaction Hash / Reference ID <span class="text-rose-400">*</span></label>
+        <input id="hash" name="hash" type="text" required minlength="6" placeholder="Paste blockchain TX hash or payment reference" class="xps-input font-mono" data-error="fund-hash-err" />
+        <p id="fund-hash-err" class="xps-error-msg">Enter a valid transaction hash (min 6 characters).</p>
+      </div>
+
+      <button type="submit" data-loading-text="Submitting Deposit..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+        Submit Deposit Request
+      </button>
+    </form>
+  </div>
+</div>
+
+<script>
+  function selectDepositMethod(name, addr, btn) {
+    document.getElementById("method").value = name;
+    document.getElementById("address").value = addr;
+    document.querySelectorAll(".deposit-method-btn").forEach(function (el) {
+      el.classList.remove("border-mint-500", "ring-2", "ring-mint-500/30");
+    });
+    btn.classList.add("border-mint-500", "ring-2", "ring-mint-500/30");
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(addr).catch(function () {});
+    }
+    document.getElementById("copied-text").textContent = "Selected " + name + " & copied wallet address to clipboard.";
+  }
+</script>
+
+<%- include('../partials/dashboard-footer') %>

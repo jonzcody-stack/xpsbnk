@@ -1,0 +1,50 @@
+<% const switcherId = typeof idSuffix !== 'undefined' ? idSuffix : 'main'; %>
+<div class="relative inline-block">
+  <button
+    type="button"
+    data-lang-trigger
+    popovertarget="xps-lang-menu-<%= switcherId %>"
+    class="inline-flex items-center gap-2 px-3 py-2 rounded-full border border-[var(--xps-border)] bg-[var(--xps-surface-2)] text-xs font-semibold tracking-wide hover:border-mint-500/60 transition"
+    aria-label="Select language"
+  >
+    <svg class="w-4 h-4 text-mint-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18z" />
+      <path stroke-linecap="round" stroke-linejoin="round" d="M3.6 9h16.8M3.6 15h16.8M12 3a14.2 14.2 0 010 18M12 3a14.2 14.2 0 000 18" />
+    </svg>
+    <span data-lang-current-label>🇺🇸 EN</span>
+    <svg class="w-3.5 h-3.5 opacity-70" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+    </svg>
+  </button>
+
+  <div id="xps-lang-menu-<%= switcherId %>" popover="auto" class="xps-lang-popover">
+    <div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider xps-muted">Language</div>
+    <div class="grid grid-cols-1 gap-0.5">
+      <% [
+        { code: 'en', label: 'English', flag: '🇺🇸' },
+        { code: 'es', label: 'Español', flag: '🇪🇸' },
+        { code: 'fr', label: 'Français', flag: '🇫🇷' },
+        { code: 'de', label: 'Deutsch', flag: '🇩🇪' },
+        { code: 'pt', label: 'Português', flag: '🇧🇷' },
+        { code: 'it', label: 'Italiano', flag: '🇮🇹' },
+        { code: 'ar', label: 'العربية', flag: '🇸🇦' },
+        { code: 'zh', label: '中文', flag: '🇨🇳' }
+      ].forEach(function(lang) { %>
+        <button
+          type="button"
+          data-lang-option="<%= lang.code %>"
+          class="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-sm font-medium hover:bg-[var(--xps-surface-2)] transition text-left"
+        >
+          <span class="flex items-center gap-2.5">
+            <span><%= lang.flag %></span>
+            <span><%= lang.label %></span>
+          </span>
+          <svg data-lang-check class="w-4 h-4 text-mint-500 opacity-0 transition-opacity" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd" />
+          </svg>
+        </button>
+      <% }) %>
+    </div>
+  </div>
+</div>
+

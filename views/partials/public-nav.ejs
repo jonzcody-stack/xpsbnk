@@ -1,0 +1,71 @@
+<header class="sticky top-0 z-40 border-b border-[var(--xps-border)] bg-obsidian-900/90 backdrop-blur-md text-white">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 py-3.5 flex items-center justify-between gap-4">
+    <a href="/" class="flex items-center gap-2.5 font-extrabold text-xl tracking-tight text-white shrink-0">
+      <span class="w-8 h-8 rounded-xl bg-mint-500 text-obsidian-900 flex items-center justify-center font-black text-sm">X</span>
+      <span>XPS<span class="text-mint-500">Bank</span></span>
+    </a>
+
+    <nav class="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-300" aria-label="Primary Navigation">
+      <a href="/" data-i18n="Home" class="hover:text-mint-500 transition">Home</a>
+      <a href="/ultimate-checking" data-i18n="Personal" class="hover:text-mint-500 transition">Personal</a>
+      <a href="/business-essential-checking" data-i18n="Business" class="hover:text-mint-500 transition">Business</a>
+      <a href="/personal-loans" data-i18n="Loans" class="hover:text-mint-500 transition">Loans</a>
+      <a href="/online-banking" data-i18n="Services" class="hover:text-mint-500 transition">Services</a>
+      <a href="/about" data-i18n="About" class="hover:text-mint-500 transition">About</a>
+      <a href="/contact" data-i18n="Contact" class="hover:text-mint-500 transition">Contact</a>
+    </nav>
+
+    <div class="flex items-center gap-2.5">
+      <%- include('./language-switcher', { idSuffix: 'nav' }) %>
+
+      <button type="button" data-theme-toggle class="p-2 rounded-full border border-slate-700/80 bg-obsidian-800 text-slate-200 hover:border-mint-500/60 transition" aria-label="Toggle color theme">
+        <svg data-icon-sun class="w-4 h-4 hidden text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg data-icon-moon class="w-4 h-4 text-mint-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+      </button>
+
+      <% if (currentUser) { %>
+        <a href="/account/dashboard" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-mint-500 text-obsidian-900 font-bold text-xs sm:text-sm xps-btn-scale">
+          <% if (currentUser.avatar) { %>
+            <img src="<%= currentUser.avatar %>" alt="<%= currentUser.firstName %>" class="w-5 h-5 rounded-full object-cover" onerror="this.style.display='none'" />
+          <% } %>
+          <span data-i18n="Go to Dashboard">Go to Dashboard</span>
+        </a>
+        <a href="/logout" data-i18n="Sign Out" class="hidden sm:inline-flex items-center px-3.5 py-2 rounded-full border border-slate-700 text-slate-200 text-xs font-semibold hover:border-rose-400 hover:text-rose-300 transition">
+          Sign Out
+        </a>
+      <% } else { %>
+        <a href="/u/signin" data-i18n="Sign In" class="hidden sm:inline-flex items-center px-4 py-2 rounded-full border border-slate-700 text-slate-100 text-sm font-semibold hover:border-mint-500/60 transition">
+          Sign In
+        </a>
+        <a href="/u/signup" data-i18n="Open Account" class="hidden sm:inline-flex items-center px-4 py-2 rounded-full bg-mint-500 text-obsidian-900 text-sm font-bold xps-btn-scale">
+          Open Account
+        </a>
+      <% } %>
+
+      <button type="button" onclick="document.getElementById('xps-mobile-menu').classList.toggle('hidden')" class="lg:hidden p-2 rounded-xl border border-slate-700 text-white" aria-label="Toggle Menu">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Nav -->
+  <div id="xps-mobile-menu" class="hidden lg:hidden border-t border-slate-800 bg-obsidian-900 px-4 py-4 space-y-2 text-sm">
+    <a href="/" class="block py-2 text-slate-200 hover:text-mint-500">Home</a>
+    <a href="/ultimate-checking" class="block py-2 text-slate-200 hover:text-mint-500">Personal Checking</a>
+    <a href="/business-essential-checking" class="block py-2 text-slate-200 hover:text-mint-500">Business Banking</a>
+    <a href="/personal-loans" class="block py-2 text-slate-200 hover:text-mint-500">Loans & Mortgages</a>
+    <a href="/online-banking" class="block py-2 text-slate-200 hover:text-mint-500">Digital Services</a>
+    <a href="/about" class="block py-2 text-slate-200 hover:text-mint-500">About XPSBank</a>
+    <a href="/contact" class="block py-2 text-slate-200 hover:text-mint-500">Contact Support</a>
+    <div class="pt-3 border-t border-slate-800 flex gap-2">
+      <% if (currentUser) { %>
+        <a href="/account/dashboard" class="flex-1 text-center py-2.5 rounded-full bg-mint-500 text-obsidian-900 font-bold">Go to Dashboard</a>
+        <a href="/logout" class="px-4 py-2.5 rounded-full border border-slate-700 text-slate-200 font-semibold">Sign Out</a>
+      <% } else { %>
+        <a href="/u/signin" class="flex-1 text-center py-2.5 rounded-full border border-slate-700 text-slate-100 font-semibold">Sign In</a>
+        <a href="/u/signup" class="flex-1 text-center py-2.5 rounded-full bg-mint-500 text-obsidian-900 font-bold">Open Account</a>
+      <% } %>
+    </div>
+  </div>
+</header>
+

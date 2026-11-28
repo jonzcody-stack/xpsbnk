@@ -1,0 +1,106 @@
+
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  
+<style>
+  .circle-button {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border-color: blue;
+    border-width: thin;
+    color: blue;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.3s;
+  }
+
+  .circle-button:hover {
+    background-color: #edf2f7;
+  }
+</style>
+
+<section class="bg-gray-50 h-full flex items-center justify-center">
+
+    <div class="max-w-md w-full p-8 bg-white rounded-xl border border-gray-300 shadow-xl">
+      <h1 class="text-3xl text-gray-900 text-center">Welcome</h1>
+
+    <p class="text-sm text-gray-400 font-semibold mt-2 mb-4 text-center">
+      Enter your PIN to proceed.
+    </p>
+      <label for="pincode" class="block text-sm font-medium text-gray-600">PIN</label>
+      <input type="password" id="pincode" placeholder="Enter PIN" class="mt-1 p-2 block w-full border rounded-md" required>
+    
+      <div class="mt-4 grid grid-cols-3 gap-4 place-items-center mx-auto">
+        <!-- Left Column -->
+        <button class="circle-button col-span-1 shadow-lg font-bold">1</button>
+        <button class="circle-button col-span-1 shadow-lg font-bold">2</button>
+        <button class="circle-button col-span-1 shadow-lg font-bold">3</button>
+        
+  
+        <!-- Middle Column -->
+        <button class="circle-button col-span-1 shadow-lg font-bold">4</button>
+        <button class="circle-button col-span-1 shadow-lg font-bold">5</button>
+        <button class="circle-button col-span-1 shadow-lg font-bold">6</button>
+        <button class="circle-button col-span-1 shadow-lg font-bold">7</button>
+  
+        <!-- Right Column -->
+        <button class="circle-button col-span-1 shadow-lg font-bold">8</button>
+        <button class="circle-button col-span-1 shadow-lg font-bold">9</button>
+        <button onclick="clearInput()" class="circle-button col-span-1 shadow-lg font-bold" id="otpXbutton">X</button>
+        <button class="circle-button col-span-1 shadow-lg font-bold">0</button>
+        <button class="circle-button col-span-1 shadow-lg font-bold" id="otpButton">?</button>
+      </div>
+  
+      <button class="mt-4 btn-next bg-blue-700 text-white p-2 rounded w-full shadow-2xl hover:bg-blue-600">Submit</button>
+    </div>
+  
+    <div id="otpCard" class="hidden fixed top-0 left-0 w-full h-full bg-gray-800 bg-opacity-50 flex items-center justify-center">
+      <div class="bg-white p-6 rounded-md shadow-md">
+        <p class="text-lg font-semibold">Enter your 4 digit Account PIN</p>
+        <!-- You can add the OTP input and other content here -->
+        <button onclick="closeOtpCard()" class="mt-4 bg-gray-400 text-white py-2 px-4 rounded-md hover:bg-gray-500">Close</button>
+      </div>
+    </div>
+</section>
+
+
+
+  <script>
+    const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+    const pinInput = document.getElementById('pincode');
+    const numberButtons = document.querySelectorAll('.circle-button:not(#otpButton, #otpXbutton)');
+
+    numberButtons.forEach((button, index) => {
+      button.addEventListener('click', () => {
+        if (pinInput.value.length < 4) {
+          pinInput.value += numbers[index];
+          shuffleNumbers();
+        }
+      });
+    });
+
+    document.getElementById('otpButton').addEventListener('click', () => {
+      document.getElementById('otpCard').classList.remove('hidden');
+    });
+
+    function shuffleNumbers() {
+      const shuffledNumbers = [...numbers].sort(() => Math.random() - 0.5);
+      numberButtons.forEach((span, index) => {
+        span.textContent = shuffledNumbers[index];
+      });
+    }
+
+    function closeOtpCard() {
+      document.getElementById('otpCard').classList.add('hidden');
+    }
+
+    function clearInput() {
+      // Get the input element by its ID
+      const inputElement = document.getElementById('pincode');
+
+      // Set the value of the input to an empty string
+      inputElement.value = '';
+    }
+  </script>

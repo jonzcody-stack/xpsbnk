@@ -1,0 +1,153 @@
+<%- include('../partials/dashboard-header') %>
+
+<%
+  const fmtMoney = (val) => '$' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const txns = Array.isArray(currentUser.transactions) ? currentUser.transactions : [];
+%>
+
+<div class="space-y-6">
+  <!-- Profile Hero Banner -->
+  <section class="rounded-3xl bg-obsidian-900 text-white border border-slate-800 p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+    <div class="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
+      <div class="relative">
+        <% if (currentUser.avatar) { %>
+          <img
+            src="<%= currentUser.avatar %>"
+            alt="<%= currentUser.fullName %>"
+            class="w-24 h-24 rounded-full object-cover border-2 border-mint-500 shadow-lg"
+            onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden')"
+          />
+          <div class="hidden w-24 h-24 rounded-full bg-mint-500 text-obsidian-900 font-black text-2xl flex items-center justify-center">
+            <%= (currentUser.firstName || 'U')[0] %><%= (currentUser.lastName || 'X')[0] %>
+          </div>
+        <% } else { %>
+          <div class="w-24 h-24 rounded-full bg-mint-500 text-obsidian-900 font-black text-2xl flex items-center justify-center">
+            <%= (currentUser.firstName || 'U')[0] %><%= (currentUser.lastName || 'X')[0] %>
+          </div>
+        <% } %>
+      </div>
+
+      <div>
+        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+          <h1 class="text-2xl font-extrabold"><%= currentUser.firstName %> <%= currentUser.lastName %></h1>
+          <% if (currentUser.isVerified) { %>
+            <span class="px-2.5 py-0.5 rounded-full bg-mint-500/15 text-mint-400 text-xs font-bold">Verified</span>
+          <% } else { %>
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-xs font-bold">Unverified</span>
+          <% } %>
+        </div>
+        <p class="text-sm text-slate-300"><%= currentUser.email %></p>
+        <p class="text-xs font-mono text-mint-500 mt-1">Account #<%= currentUser.accountNumber %> &bull; <%= currentUser.accountType || 'Savings' %></p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <% if (!currentUser.isVerified) { %>
+        <form action="/account/resend-verification" method="POST">
+          <button type="submit" class="px-4 py-2.5 rounded-full border border-amber-400/50 text-amber-300 text-xs font-bold hover:bg-amber-400/10 transition">
+            Verify Email
+          </button>
+        </form>
+      <% } %>
+      <a href="/account/profile/update" class="px-5 py-2.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-sm xps-btn-scale">
+        Edit Profile &amp; Photo
+      </a>
+    </div>
+  </section>
+
+  <!-- Identity & Banking Summary -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <section class="rounded-3xl xps-surface border p-6 space-y-4">
+      <h2 class="text-lg font-extrabold">Personal &amp; Account Details</h2>
+      <div class="divide-y divide-[var(--xps-border)] text-sm">
+        <div class="py-3 flex justify-between gap-4"><span class="xps-muted">Available Balance</span><span class="font-mono font-bold text-mint-500"><%= fmtMoney(currentUser.balance) %></span></div>
+        <div class="py-3 flex justify-between gap-4"><span class="xps-muted">Phone Number</span><span class="font-mono font-semibold"><%= currentUser.phone %></span></div>
+        <div class="py-3 flex justify-between gap-4"><span class="xps-muted">Date of Birth</span><span class="font-mono font-semibold"><%= currentUser.dateOfBirth %></span></div>
+        <div class="py-3 flex justify-between gap-4"><span class="xps-muted">Gender</span><span class="capitalize font-semibold"><%= currentUser.gender %></span></div>
+        <div class="py-3 flex justify-between gap-4"><span class="xps-muted">Residential Address</span><span class="font-semibold text-right"><%= currentUser.residentialAddress %><%= currentUser.city ? ', ' + currentUser.city : '' %></span></div>
+        <div class="py-3 flex justify-between gap-4"><span class="xps-muted">Country</span><span class="font-semibold"><%= currentUser.country %></span></div>
+        <div class="py-3 flex justify-between gap-4"><span class="xps-muted">Member Since</span><span class="font-mono text-xs"><%= new Date(currentUser.dateRegistered || Date.now()).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) %></span></div>
+        <div class="py-3 flex justify-between gap-4"><span class="xps-muted">Total Transactions</span><a href="/account/history" class="font-mono font-bold text-mint-500 hover:underline"><%= txns.length %> records &rarr;</a></div>
+      </div>
+    </section>
+
+    <!-- Appearance & Language Preferences -->
+    <section class="rounded-3xl xps-surface border p-6 space-y-5">
+      <div>
+        <h2 class="text-lg font-extrabold">Appearance &amp; Language</h2>
+        <p class="text-sm xps-muted mt-0.5">Customize your XPSBank theme and interface language.</p>
+      </div>
+
+      <div>
+        <p class="text-xs font-mono uppercase xps-muted mb-2.5">Color Theme</p>
+        <div class="grid grid-cols-3 gap-2.5">
+          <button type="button" data-theme-choice="dark" class="px-4 py-3 rounded-2xl border border-[var(--xps-border)] xps-surface-2 text-sm font-bold">Dark</button>
+          <button type="button" data-theme-choice="light" class="px-4 py-3 rounded-2xl border border-[var(--xps-border)] xps-surface-2 text-sm font-bold">Light</button>
+          <button type="button" data-theme-choice="light dark" class="px-4 py-3 rounded-2xl border border-[var(--xps-border)] xps-surface-2 text-sm font-bold">System</button>
+        </div>
+      </div>
+
+      <div class="pt-4 border-t border-[var(--xps-border)]">
+        <p class="text-xs font-mono uppercase xps-muted mb-2.5">Display Language</p>
+        <%- include('../partials/language-switcher', { idSuffix: 'profile' }) %>
+      </div>
+    </section>
+  </div>
+
+  <!-- SECURITY: CHANGE PASSWORD & CHANGE 4-DIGIT PIN -->
+  <div id="security" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Change Password -->
+    <section class="rounded-3xl xps-surface border p-6 space-y-4">
+      <div>
+        <p class="text-xs font-mono uppercase tracking-wider text-mint-500">AUTHENTICATION</p>
+        <h2 class="text-lg font-extrabold">Change Password</h2>
+      </div>
+      <form action="/account/profile/change-password" method="POST" class="space-y-3.5">
+        <div class="xps-field">
+          <label for="pw-current" class="block text-sm font-semibold mb-1">Current Password</label>
+          <input id="pw-current" name="currentPassword" type="password" required autocomplete="current-password" class="xps-input" />
+        </div>
+        <div class="xps-field">
+          <label for="pw-new" class="block text-sm font-semibold mb-1">New Password (min 8 chars)</label>
+          <input id="pw-new" name="newPassword" type="password" required minlength="8" autocomplete="new-password" class="xps-input" />
+        </div>
+        <div class="xps-field">
+          <label for="pw-confirm" class="block text-sm font-semibold mb-1">Confirm New Password</label>
+          <input id="pw-confirm" name="confirmPassword" type="password" required minlength="8" autocomplete="new-password" class="xps-input" />
+        </div>
+        <button type="submit" data-loading-text="Updating Password..." class="w-full py-3 rounded-full bg-mint-500 text-obsidian-900 font-bold text-sm xps-btn-scale">
+          Update Password
+        </button>
+      </form>
+    </section>
+
+    <!-- Change Security PIN -->
+    <section class="rounded-3xl xps-surface border p-6 space-y-4">
+      <div>
+        <p class="text-xs font-mono uppercase tracking-wider text-mint-500">SECOND FACTOR</p>
+        <h2 class="text-lg font-extrabold">Update 4-Digit Security PIN</h2>
+      </div>
+      <form action="/account/profile/change-pin" method="POST" class="space-y-3.5">
+        <div class="xps-field">
+          <label for="pin-pw" class="block text-sm font-semibold mb-1">Confirm Account Password</label>
+          <input id="pin-pw" name="currentPassword" type="password" required autocomplete="current-password" class="xps-input" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="xps-field">
+            <label for="newPin" class="block text-sm font-semibold mb-1">New 4-Digit PIN</label>
+            <input id="newPin" name="newPin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" required placeholder="••••" class="xps-input font-mono text-center tracking-[0.4em]" />
+          </div>
+          <div class="xps-field">
+            <label for="confirmPin" class="block text-sm font-semibold mb-1">Confirm PIN</label>
+            <input id="confirmPin" name="confirmPin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" required placeholder="••••" class="xps-input font-mono text-center tracking-[0.4em]" />
+          </div>
+        </div>
+        <button type="submit" data-loading-text="Updating PIN..." class="w-full py-3 rounded-full bg-lavender-200 text-obsidian-900 font-bold text-sm xps-btn-scale">
+          Save 4-Digit PIN
+        </button>
+      </form>
+    </section>
+  </div>
+</div>
+
+<%- include('../partials/dashboard-footer') %>

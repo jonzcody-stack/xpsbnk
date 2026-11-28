@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem("xps-theme") || "dark";
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.content = theme;
+        var isLight = theme === "light" || (theme === "light dark" && window.matchMedia("(prefers-color-scheme: light)").matches);
+        document.documentElement.classList.toggle("light", isLight);
+        document.documentElement.classList.toggle("dark", !isLight);
+      } catch (e) {}
+    })();
+  </script>
+  <title>XPSBank | Digital Banking Dashboard</title>
+  <link rel="icon" href="/front/images/favicon.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/stylesheets/tailwind.css" />
+  <link rel="stylesheet" href="/stylesheets/xps.css" />
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="xps-sidebar-backdrop" class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside id="xps-sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 shrink-0 border-r border-[var(--xps-border)] xps-surface flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0">
+    <div class="p-5 overflow-y-auto">
+      <div class="flex items-center justify-between mb-7">
+        <a href="/" class="flex items-center gap-2.5 font-extrabold text-xl tracking-tight">
+          <span class="w-9 h-9 rounded-xl bg-mint-500 text-obsidian-900 flex items-center justify-center font-black">X</span>
+          <span>XPS<span class="text-mint-500">Bank</span></span>
+        </a>
+        <button id="xps-sidebar-close" type="button" class="lg:hidden p-2 rounded-xl hover:bg-[var(--xps-surface-2)]" aria-label="Close sidebar">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <%
+        const navLinks = [
+          { href: '/account/dashboard', label: 'Dashboard', i18n: 'Dashboard', icon: 'M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z' },
+          { href: '/account/fund-account', label: 'Online Deposit', i18n: 'Online Deposit', icon: 'M12 4.5v15m7.5-7.5h-15' },
+          { href: '/account/domestic-transfer', label: 'Domestic Transfer', i18n: 'Domestic Transfer', icon: 'M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5' },
+          { href: '/account/wire-transfer', label: 'Wire Transfer', i18n: 'Wire Transfer', icon: 'M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3' },
+          { href: '/account/virtual-card', label: 'Virtual Card', i18n: 'Virtual Card', icon: 'M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z' },
+          { href: '/account/withdraw', label: 'Withdraw', i18n: 'Withdraw', icon: 'M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3' },
+          { href: '/account/loan', label: 'Loans & Mortgages', i18n: 'Loans & Mortgages', icon: 'M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33' },
+          { href: '/account/history', label: 'Transaction History', i18n: 'Transaction History', icon: 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z' },
+          { href: '/account/account-manager', label: 'Account Manager', i18n: 'Account Manager', icon: 'M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0z' },
+          { href: '/account/profile', label: 'Profile & Security', i18n: 'Profile & Security', icon: 'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z' },
+        ];
+      %>
+
+      <nav class="space-y-1.5" aria-label="Dashboard Navigation">
+        <% navLinks.forEach(function(item) {
+          const isActive = currentPath && currentPath.startsWith(item.href);
+        %>
+          <a
+            href="<%= item.href %>"
+            <% if (isActive) { %>aria-current="page"<% } %>
+            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition <%= isActive ? 'bg-mint-500 text-obsidian-900 shadow-sm' : 'xps-muted hover:text-[var(--xps-text)] hover:bg-[var(--xps-surface-2)]' %>"
+          >
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="<%= item.icon %>" />
+            </svg>
+            <span data-i18n="<%= item.i18n %>"><%= item.label %></span>
+          </a>
+        <% }); %>
+      </nav>
+    </div>
+
+    <div class="p-4 border-t border-[var(--xps-border)] space-y-2">
+      <a href="/" class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-semibold xps-muted hover:bg-[var(--xps-surface-2)] transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/></svg>
+        <span data-i18n="Home">Back to XPSBank Home</span>
+      </a>
+      <a href="/logout" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-rose-400 hover:bg-rose-500/10 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"/></svg>
+        <span data-i18n="Sign Out">Sign Out</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 min-w-0 flex flex-col">
+    <header class="sticky top-0 z-30 border-b border-[var(--xps-border)] xps-surface/90 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <button id="xps-sidebar-open" type="button" class="lg:hidden p-2 rounded-xl border border-[var(--xps-border)] xps-surface-2" aria-label="Open menu" aria-expanded="false">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider xps-muted">XPSBank Digital</p>
+          <p class="text-sm sm:text-base font-bold leading-tight">
+            <%= currentUser.firstName %> <%= currentUser.lastName %>
+            <span class="hidden sm:inline font-mono text-xs font-medium xps-muted ml-2">#<%= currentUser.accountNumber %></span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <%- include('./language-switcher', { idSuffix: 'dash' }) %>
+
+        <button type="button" data-theme-toggle class="p-2 rounded-full border border-[var(--xps-border)] xps-surface-2 hover:border-mint-500/60 transition" aria-label="Toggle color theme">
+          <svg data-icon-sun class="w-4 h-4 hidden text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg data-icon-moon class="w-4 h-4 text-mint-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+        </button>
+
+        <a href="/account/profile" class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-[var(--xps-border)] xps-surface-2 hover:border-mint-500/60 transition">
+          <% if (currentUser.avatar) { %>
+            <img src="<%= currentUser.avatar %>" alt="Profile" class="w-7 h-7 rounded-full object-cover" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden')" />
+            <span class="hidden w-7 h-7 rounded-full bg-mint-500 text-obsidian-900 text-xs font-bold flex items-center justify-center"><%= (currentUser.firstName || 'U')[0] %><%= (currentUser.lastName || 'X')[0] %></span>
+          <% } else { %>
+            <span class="w-7 h-7 rounded-full bg-mint-500 text-obsidian-900 text-xs font-bold flex items-center justify-center"><%= (currentUser.firstName || 'U')[0] %><%= (currentUser.lastName || 'X')[0] %></span>
+          <% } %>
+          <span class="hidden sm:inline text-xs font-semibold"><%= currentUser.firstName %></span>
+        </a>
+      </div>
+    </header>
+
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto">
+      <% if (currentUser && currentUser.transactionsDisabled) { %>
+        <div class="mb-5 flex items-start gap-3 p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-amber-200" role="alert">
+          <svg class="w-5 h-5 mt-0.5 shrink-0 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zM21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <div class="text-sm">
+            <p class="font-bold">Transactions Restricted</p>
+            <p class="opacity-90"><%= currentUser.transactionDisabledReason || 'Outgoing and card transactions are currently disabled on your account. Please contact XPSBank support.' %></p>
+          </div>
+        </div>
+      <% } %>
+      <%- include('./alert') %>

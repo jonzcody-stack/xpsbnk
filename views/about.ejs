@@ -1,0 +1,48 @@
+<%- include('./partials/header', { pageTitle: 'About XPSBank — Modern Digital Banking' }) %>
+<%- include('./partials/public-nav') %>
+
+<main class="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto">
+  <div class="text-center max-w-3xl mx-auto mb-14">
+    <p class="text-xs font-mono uppercase tracking-widest text-mint-500 mb-2">ABOUT XPSBANK</p>
+    <h1 class="text-[32px] sm:text-5xl font-extrabold tracking-tight uppercase mb-4">
+      WE BUILD MODERN BANKING FOR EVERYONE
+    </h1>
+    <p class="text-base xps-muted leading-relaxed">
+      XPSBank combines institutional-grade reliability with neobank speed—giving individuals, creators, and businesses seamless checking, savings, virtual cards, and cross-border wire capabilities.
+    </p>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-14">
+    <div class="rounded-3xl xps-surface border p-6">
+      <h2 class="text-lg font-extrabold uppercase mb-2">Our Vision</h2>
+      <p class="text-base xps-muted leading-relaxed">
+        Deliver borderless financial inclusion and transparent digital tools for personal wealth and growing businesses worldwide.
+      </p>
+    </div>
+    <div class="rounded-3xl xps-surface border p-6">
+      <h2 class="text-lg font-extrabold uppercase mb-2">Security First</h2>
+      <p class="text-base xps-muted leading-relaxed">
+        Every account is protected by multi-factor PIN verification, one-time transfer passcodes, and real-time account monitoring.
+      </p>
+    </div>
+    <div class="rounded-3xl xps-surface border p-6">
+      <h2 class="text-lg font-extrabold uppercase mb-2">24/7 Support</h2>
+      <p class="text-base xps-muted leading-relaxed">
+        Dedicated human account managers and responsive support at <a href="mailto:support@xpsbank.com" class="text-mint-500 underline">support@xpsbank.com</a>.
+      </p>
+    </div>
+  </div>
+
+  <div class="rounded-3xl bg-cream-100 text-obsidian-900 p-8 sm:p-10 text-center">
+    <h2 class="text-2xl sm:text-3xl font-extrabold uppercase mb-3">Ready to experience XPSBank?</h2>
+    <p class="text-base text-slate-700 mb-6">Open an account in minutes or return to your active dashboard.</p>
+    <% if (currentUser) { %>
+      <a href="/account/dashboard" class="inline-flex px-7 py-3.5 rounded-full bg-obsidian-900 text-white font-bold text-sm xps-btn-scale">Go to Dashboard</a>
+    <% } else { %>
+      <a href="/u/signup" class="inline-flex px-7 py-3.5 rounded-full bg-obsidian-900 text-white font-bold text-sm xps-btn-scale">Open Account</a>
+    <% } %>
+  </div>
+</main>
+
+<%- include('./partials/public-footer') %>
+<%- include('./partials/footer') %>

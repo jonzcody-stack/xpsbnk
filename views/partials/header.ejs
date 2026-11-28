@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem("xps-theme") || "dark";
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.content = theme;
+        var isLight = theme === "light" || (theme === "light dark" && window.matchMedia("(prefers-color-scheme: light)").matches);
+        document.documentElement.classList.toggle("light", isLight);
+        document.documentElement.classList.toggle("dark", !isLight);
+      } catch (e) {}
+    })();
+  </script>
+  <title><%= typeof pageTitle !== 'undefined' ? pageTitle : 'XPSBank — Smarter Digital Banking' %></title>
+  <meta name="description" content="XPSBank delivers borderless digital banking, instant global transfers, smart savings, and Visa & Mastercard virtual cards." />
+  <link rel="icon" href="/front/images/favicon.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/stylesheets/tailwind.css" />
+  <link rel="stylesheet" href="/stylesheets/xps.css" />
+</head>
+<body class="min-h-screen antialiased">
