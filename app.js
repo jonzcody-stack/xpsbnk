@@ -1,6 +1,14 @@
 const util = require("util");
 util.isArray = Array.isArray;
 
+// Suppress Node 22 DEP0170 emitted by mongodb@3.6 multi-host replica URLs (also prevents credentials in logs)
+const origEmitWarning = process.emitWarning.bind(process);
+process.emitWarning = (warning, ...args) => {
+  const code = (typeof args[1] === "string" ? args[1] : warning && warning.code) || "";
+  if (code === "DEP0170") return;
+  return origEmitWarning(warning, ...args);
+};
+
 const express = require("express");
 const app = express();
 const bodyParser = require("body-parser");
