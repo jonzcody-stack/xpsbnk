@@ -102,9 +102,11 @@ const adminRouter = AdminBroExpressjs.buildAuthenticatedRouter(adminBro, {
   cookiePassword: process.env.ADMIN_COOKIE_SECRET || "xpsbank_admin_session_key_2026",
 });
 
+app.set("trust proxy", 1);
+
 app.use(adminBro.options.rootPath, adminRouter);
 
-// MONGO DB CONNECTION WITH FALLBACK HANDLING
+// MONGO DB CONNECTION WITH FALLBACK & RETRY HANDLING
 const mongoUri = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/xpsbank";
 let isDbConnected = false;
 
@@ -123,17 +125,29 @@ mongoose.connection.on("error", (err) => {
   console.error("> MongoDB connection error:", err.message);
 });
 
-mongoose
-  .connect(mongoUri, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-    useCreateIndex: true,
-    useFindAndModify: false,
-    serverSelectionTimeoutMS: 5000,
-  })
-  .catch((err) => {
-    console.error("> Initial MongoDB connection failed:", err.message);
-  });
+function connectMongo() {
+  return mongoose
+    .connect(mongoUri, {
+      useNewUrlParser: true,
+      useUnifiedTopology: true,
+      useCreateIndex: true,
+      useFindAndModify: false,
+      serverSelectionTimeoutMS: 15000,
+    })
+    .catch((err) => {
+      console.error("> Initial MongoDB connection failed:", err.message);
+      if (require.main === module) {
+        setTimeout(() => {
+          if (mongoose.connection.readyState === 0) {
+            console.log("> Retrying MongoDB connection...");
+            connectMongo();
+          }
+        }, 10000);
+      }
+    });
+}
+
+connectMongo();
 
 app.use(express.json());
 app.use(bodyParser.urlencoded({ extended: true }));
