@@ -33,13 +33,13 @@
     </div>
   </div>
 
-  <div class="rounded-3xl bg-cream-100 text-obsidian-900 p-8 sm:p-10 text-center">
+  <div class="rounded-3xl bg-cream-100 dark:bg-obsidian-800 text-obsidian-900 dark:text-white border border-amber-200/80 dark:border-slate-700 p-8 sm:p-10 text-center">
     <h2 class="text-2xl sm:text-3xl font-extrabold uppercase mb-3">Ready to experience XPSBank?</h2>
-    <p class="text-base text-slate-700 mb-6">Open an account in minutes or return to your active dashboard.</p>
+    <p class="text-base text-slate-700 dark:text-slate-300 mb-6">Open an account in minutes or return to your active dashboard.</p>
     <% if (currentUser) { %>
-      <a href="/account/dashboard" class="inline-flex px-7 py-3.5 rounded-full bg-obsidian-900 text-white font-bold text-sm xps-btn-scale">Go to Dashboard</a>
+      <a href="/account/dashboard" class="inline-flex px-7 py-3.5 rounded-full bg-obsidian-900 dark:bg-mint-500 text-white dark:text-obsidian-900 font-bold text-sm xps-btn-scale">Go to Dashboard</a>
     <% } else { %>
-      <a href="/u/signup" class="inline-flex px-7 py-3.5 rounded-full bg-obsidian-900 text-white font-bold text-sm xps-btn-scale">Open Account</a>
+      <a href="/u/signup" class="inline-flex px-7 py-3.5 rounded-full bg-obsidian-900 dark:bg-mint-500 text-white dark:text-obsidian-900 font-bold text-sm xps-btn-scale">Open Account</a>
     <% } %>
   </div>
 </main>

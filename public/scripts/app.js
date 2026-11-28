@@ -16,6 +16,7 @@
 
     html.classList.toggle("light", isLight);
     html.classList.toggle("dark", !isLight);
+    html.setAttribute("data-theme", isLight ? "light" : "dark");
 
     document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
       btn.setAttribute("aria-pressed", !isLight ? "true" : "false");
