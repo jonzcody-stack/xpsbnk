@@ -19,6 +19,9 @@ const handleAvatarUpload = (redirectTo) => (req, res, next) => {
   upload.single("image")(req, res, (err) => {
     if (err) {
       req.flash("error", err.message || "Unable to process uploaded image.");
+      if (req.session && typeof req.session.save === "function") {
+        return req.session.save(() => res.redirect(redirectTo));
+      }
       return res.redirect(redirectTo);
     }
     return next();

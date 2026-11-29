@@ -10,22 +10,19 @@
   <section class="rounded-3xl bg-obsidian-900 text-white border border-slate-800 p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
     <div class="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
       <div class="relative group">
-        <% if (currentUser.avatar) { %>
-          <img
-            id="profile-avatar-img"
-            src="<%= currentUser.avatar %>"
-            alt="<%= currentUser.fullName %>"
-            class="w-24 h-24 rounded-full object-cover border-2 border-mint-500 shadow-lg"
-            onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');this.nextElementSibling.classList.add('flex')"
-          />
-          <div class="hidden w-24 h-24 rounded-full bg-mint-500 text-obsidian-900 font-black text-2xl items-center justify-center">
-            <%= (currentUser.firstName || 'U')[0] %><%= (currentUser.lastName || 'X')[0] %>
-          </div>
-        <% } else { %>
-          <div class="w-24 h-24 rounded-full bg-mint-500 text-obsidian-900 font-black text-2xl flex items-center justify-center">
-            <%= (currentUser.firstName || 'U')[0] %><%= (currentUser.lastName || 'X')[0] %>
-          </div>
-        <% } %>
+        <img
+          id="profile-avatar-img"
+          src="<%= currentUser.avatar || '' %>"
+          alt="<%= currentUser.fullName %>"
+          class="w-24 h-24 rounded-full object-cover border-2 border-mint-500 shadow-lg <%= currentUser.avatar ? '' : 'hidden' %>"
+          onerror="this.classList.add('hidden');var fb=document.getElementById('profile-avatar-fallback');if(fb){fb.classList.remove('hidden');fb.classList.add('flex');}"
+        />
+        <div
+          id="profile-avatar-fallback"
+          class="w-24 h-24 rounded-full bg-mint-500 text-obsidian-900 font-black text-2xl items-center justify-center <%= currentUser.avatar ? 'hidden' : 'flex' %>"
+        >
+          <%= (currentUser.firstName || 'U')[0] %><%= (currentUser.lastName || 'X')[0] %>
+        </div>
 
         <form id="quick-avatar-form" action="/account/profile/avatar" method="POST" enctype="multipart/form-data" class="absolute -bottom-1 -right-1">
           <input type="hidden" id="quick-avatar-data-url" name="avatarDataUrl" value="" />
@@ -36,7 +33,7 @@
             </svg>
             <span class="visually-hidden">Change profile photo</span>
           </label>
-          <input id="quick-avatar-input" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" class="hidden" onchange="submitQuickAvatar(event)" />
+          <input id="quick-avatar-input" name="image" type="file" accept="image/*" class="hidden" onchange="submitQuickAvatar(event)" />
         </form>
       </div>
 
@@ -62,6 +59,9 @@
           </button>
         </form>
       <% } %>
+      <label for="quick-avatar-input" class="cursor-pointer px-4 py-2.5 rounded-full border border-slate-700 text-white font-semibold text-xs hover:border-mint-500 transition">
+        Upload Photo
+      </label>
       <a href="/account/profile/update" class="px-5 py-2.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-sm xps-btn-scale">
         Edit Profile &amp; Photo
       </a>
@@ -169,13 +169,24 @@
     var file = input.files && input.files[0];
     var form = document.getElementById("quick-avatar-form");
     var dataInput = document.getElementById("quick-avatar-data-url");
+    var avatarImg = document.getElementById("profile-avatar-img");
+    var avatarFallback = document.getElementById("profile-avatar-fallback");
     if (!file || !form) return;
 
-    var img = new Image();
     var objectUrl = URL.createObjectURL(file);
+    if (avatarImg) {
+      avatarImg.src = objectUrl;
+      avatarImg.classList.remove("hidden");
+    }
+    if (avatarFallback) {
+      avatarFallback.classList.add("hidden");
+      avatarFallback.classList.remove("flex");
+    }
+
+    var img = new Image();
     img.onload = function () {
       try {
-        var maxSide = 360;
+        var maxSide = 400;
         var scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
         var w = Math.max(1, Math.round((img.width || maxSide) * scale));
         var h = Math.max(1, Math.round((img.height || maxSide) * scale));
@@ -186,6 +197,9 @@
         if (ctx && dataInput) {
           ctx.drawImage(img, 0, 0, w, h);
           dataInput.value = canvas.toDataURL("image/jpeg", 0.85);
+          if (file.size > 10 * 1024 * 1024) {
+            input.value = "";
+          }
         }
       } catch (_) {}
       URL.revokeObjectURL(objectUrl);

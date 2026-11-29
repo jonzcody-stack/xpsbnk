@@ -81,59 +81,71 @@ const isSafeAvatarDataUrl = (val) => {
   const trimmed = val.trim();
   return (
     trimmed.length > 0 &&
-    trimmed.length <= 750000 &&
-    /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)
+    trimmed.length <= 1500000 &&
+    /^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)
   );
 };
 
+const flushSession = (req) =>
+  new Promise((resolve) => {
+    if (req.session && typeof req.session.save === "function") {
+      return req.session.save(() => resolve());
+    }
+    return resolve();
+  });
+
 async function applyAvatarFromRequest(req, user) {
-  const inlineDataUrl = req.body && typeof req.body.avatarDataUrl === "string"
-    ? req.body.avatarDataUrl.trim()
-    : "";
+  const inlineDataUrl =
+    req.body && typeof req.body.avatarDataUrl === "string"
+      ? req.body.avatarDataUrl.trim()
+      : "";
 
-  if (req.file && req.file.path) {
-    if (isCloudinaryConfigured()) {
+  let fileBuffer = null;
+  let fileMime = "image/jpeg";
+
+  if (req.file) {
+    if (Buffer.isBuffer(req.file.buffer) && req.file.buffer.length > 0) {
+      fileBuffer = req.file.buffer;
+    } else if (req.file.path && fs.existsSync(req.file.path)) {
       try {
-        if (user.cloudinary_id) {
-          await cloudinary.uploader.destroy(user.cloudinary_id).catch(() => {});
-        }
-        const result = await cloudinary.uploader.upload(req.file.path, {
-          folder: `XPSBank/users/${user.unique_id}`,
-          transformation: [{ width: 400, height: 400, crop: "fill", gravity: "face" }],
-        });
-        if (result && (result.secure_url || result.url)) {
-          user.avatar = result.secure_url || result.url;
-          user.cloudinary_id = result.public_id || "";
-          return { uploaded: true, source: "cloudinary" };
-        }
-      } catch (uploadErr) {
-        console.error("[Cloudinary Upload Fallback]", uploadErr.message);
-      }
+        fileBuffer = fs.readFileSync(req.file.path);
+      } catch (_) {}
     }
-
-    if (isSafeAvatarDataUrl(inlineDataUrl)) {
-      user.avatar = inlineDataUrl;
-      user.cloudinary_id = "";
-      return { uploaded: true, source: "compressed-data-url" };
+    if (req.file.mimetype && req.file.mimetype.startsWith("image/") && !req.file.mimetype.includes("svg")) {
+      fileMime = req.file.mimetype;
     }
+  }
 
+  const uploadSource = fileBuffer
+    ? `data:${fileMime};base64,${fileBuffer.toString("base64")}`
+    : isSafeAvatarDataUrl(inlineDataUrl)
+      ? inlineDataUrl
+      : "";
+
+  if (!uploadSource) {
+    return { uploaded: false, noFile: true };
+  }
+
+  if (isCloudinaryConfigured()) {
     try {
-      const stat = fs.statSync(req.file.path);
-      if (stat.size <= 550 * 1024) {
-        const mime = req.file.mimetype && req.file.mimetype.startsWith("image/")
-          ? req.file.mimetype
-          : "image/jpeg";
-        const b64 = fs.readFileSync(req.file.path).toString("base64");
-        user.avatar = `data:${mime};base64,${b64}`;
-        user.cloudinary_id = "";
-        return { uploaded: true, source: "inline-file" };
+      if (user.cloudinary_id) {
+        await cloudinary.uploader.destroy(user.cloudinary_id).catch(() => {});
       }
-    } catch (_) {}
-
-    return {
-      uploaded: false,
-      error: "Profile photo could not be processed (image too large without cloud storage). Try a smaller JPG/PNG/WebP image.",
-    };
+      const result = await cloudinary.uploader.upload(uploadSource, {
+        folder: `XPSBank/users/${user.unique_id}`,
+        transformation: [{ width: 400, height: 400, crop: "fill", gravity: "face" }],
+      });
+      if (result && (result.secure_url || result.url)) {
+        user.avatar = result.secure_url || result.url;
+        user.cloudinary_id = result.public_id || "";
+        return { uploaded: true, source: "cloudinary" };
+      }
+    } catch (uploadErr) {
+      const msg =
+        (uploadErr && (uploadErr.message || (uploadErr.error && uploadErr.error.message))) ||
+        String(uploadErr);
+      console.error("[Cloudinary Upload Fallback]", msg);
+    }
   }
 
   if (isSafeAvatarDataUrl(inlineDataUrl)) {
@@ -142,7 +154,18 @@ async function applyAvatarFromRequest(req, user) {
     return { uploaded: true, source: "compressed-data-url" };
   }
 
-  return { uploaded: false, noFile: true };
+  const browserRenderableMime = /^image\/(jpeg|jpg|png|webp|gif|avif)$/i.test(fileMime);
+  if (fileBuffer && fileBuffer.length <= 1024 * 1024 && browserRenderableMime) {
+    user.avatar = `data:${fileMime};base64,${fileBuffer.toString("base64")}`;
+    user.cloudinary_id = "";
+    return { uploaded: true, source: "inline-file" };
+  }
+
+  return {
+    uploaded: false,
+    error:
+      "Profile photo could not be processed (image too large or unsupported format without cloud storage). Please try a JPG, PNG, or WebP photo.",
+  };
 }
 
 exports.RenderAccountHistoryView = (req, res) => {
@@ -203,6 +226,7 @@ exports.UpdateAvatarLogic = async (req, res) => {
     req.user = user;
     if (res.locals) res.locals.currentUser = user;
     req.flash("success", "Your profile picture has been updated.");
+    await flushSession(req);
     return res.redirect("/account/profile");
   } catch (err) {
     cleanupTempFile();
@@ -295,8 +319,10 @@ exports.UpdateProfileLogic = async (req, res) => {
     }
 
     await user.save();
-
+    req.user = user;
+    if (res.locals) res.locals.currentUser = user;
     req.flash("success", "Your XPSBank profile has been updated.");
+    await flushSession(req);
     return res.redirect("/account/profile");
   } catch (err) {
     cleanupTempFile();
