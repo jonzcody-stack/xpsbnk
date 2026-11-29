@@ -7,6 +7,13 @@
     <p class="text-sm xps-muted mt-1">Choose how you'd like to withdraw from your XPSBank balance.</p>
   </div>
 
+  <% if (!currentUser.isVerified) { %>
+    <div class="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-300 flex flex-wrap items-center justify-between gap-3">
+      <span><strong>Email Verification Required:</strong> Withdrawals are disabled for unverified accounts.</span>
+      <a href="/account/profile" class="px-4 py-1.5 rounded-full bg-amber-400 text-obsidian-900 font-bold text-xs">Verify in Profile</a>
+    </div>
+  <% } %>
+
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
     <a href="/account/withdraw/bank" class="rounded-3xl xps-surface border p-6 hover:border-mint-500 transition block">
       <div class="w-11 h-11 rounded-2xl bg-mint-500/15 text-mint-500 flex items-center justify-center font-bold mb-4">🏦</div>

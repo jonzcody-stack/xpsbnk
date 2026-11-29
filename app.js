@@ -197,6 +197,7 @@ app.use((req, res, next) => {
   res.locals.error = req.flash("error");
   res.locals.brandName = "XPSBank";
   res.locals.supportEmail = process.env.ADMIN_EMAIL || "support@xpsbank.com";
+  res.locals.unverifiedDomesticLimit = 500;
   res.locals.dbAvailable = isDbConnected || mongoose.connection.readyState === 1;
   next();
 });

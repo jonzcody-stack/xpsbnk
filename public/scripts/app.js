@@ -144,13 +144,16 @@
       if (!el.matches || !el.matches("input, select, textarea")) return;
       const isValid = el.validity ? el.validity.valid : true;
       const state = dirtyState.get(el);
+      const forceLive = el.hasAttribute("data-available-balance") && Boolean(state && state.show && !isValid);
       const showInvalid = supportsUserInvalid
-        ? el.matches(":user-invalid")
+        ? el.matches(":user-invalid") || forceLive
         : Boolean(state && state.show && !isValid);
 
       if (!supportsUserInvalid && state && state.show) {
         el.classList.toggle("user-invalid-fallback", !isValid);
         el.classList.toggle("user-valid-fallback", isValid);
+      } else if (el.hasAttribute("data-available-balance")) {
+        el.classList.toggle("user-invalid-fallback", forceLive);
       }
 
       el.setAttribute("aria-invalid", showInvalid ? "true" : "false");
@@ -164,9 +167,79 @@
       }
     };
 
+    const syncBalanceAmountField = (el) => {
+      if (!el || !el.hasAttribute || !el.hasAttribute("data-available-balance")) return;
+      const balance = Number(el.dataset.availableBalance || 0);
+      const unverifiedLimit = Number(el.dataset.unverifiedLimit || 0);
+      const raw = String(el.value || "").trim();
+      const errEl = el.dataset.error ? document.getElementById(el.dataset.error) : null;
+      const hintEl = document.querySelector(`[data-balance-hint="${el.id}"]`);
+      const fmt = (n) =>
+        "$" +
+        Number(n || 0).toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+
+      if (!raw) {
+        el.setCustomValidity("");
+        if (errEl) {
+          errEl.textContent = `Enter an amount up to ${fmt(
+            unverifiedLimit > 0 ? Math.min(balance, unverifiedLimit) : balance
+          )}.`;
+        }
+        if (hintEl) {
+          hintEl.textContent =
+            balance <= 0
+              ? "Your available balance is $0.00. Fund your account to transact."
+              : `Enter an amount less than or equal to ${fmt(balance)}.`;
+          hintEl.classList.remove("text-mint-500", "text-amber-400");
+          hintEl.classList.add(balance <= 0 ? "text-amber-400" : "xps-muted");
+        }
+        return;
+      }
+
+      const val = Number(raw);
+      let customMsg = "";
+      if (!Number.isFinite(val) || val <= 0) {
+        customMsg = "Please enter an amount greater than $0.00.";
+      } else if (balance <= 0) {
+        customMsg = "Your available balance is $0.00. Please fund your account first.";
+      } else if (val > balance) {
+        customMsg = `Amount (${fmt(val)}) exceeds your available balance (${fmt(
+          balance
+        )}). Please enter an amount less than or equal to ${fmt(balance)}.`;
+      } else if (unverifiedLimit > 0 && val > unverifiedLimit) {
+        customMsg = `Unverified accounts are limited to ${fmt(
+          unverifiedLimit
+        )} per transfer. Verify your email in Profile to send more.`;
+      }
+
+      el.setCustomValidity(customMsg);
+      if (errEl && customMsg) {
+        errEl.textContent = customMsg;
+      }
+
+      if (hintEl) {
+        if (customMsg) {
+          hintEl.textContent = "";
+        } else {
+          const remaining = Math.max(0, Number((balance - val).toFixed(2)));
+          hintEl.textContent = `Within available balance • Remaining after transaction: ${fmt(
+            remaining
+          )}`;
+          hintEl.classList.remove("xps-muted", "text-amber-400");
+          hintEl.classList.add("text-mint-500");
+        }
+      }
+    };
+
     document.querySelectorAll("input, select, textarea").forEach((el) => {
       if (!el.hasAttribute("aria-invalid")) {
         el.setAttribute("aria-invalid", "false");
+      }
+      if (el.hasAttribute("data-available-balance")) {
+        syncBalanceAmountField(el);
       }
     });
 
@@ -180,6 +253,7 @@
           st.show = true;
           dirtyState.set(el, st);
         }
+        syncBalanceAmountField(el);
         syncField(el, true);
       },
       true
@@ -192,6 +266,14 @@
       st.interacted = true;
       dirtyState.set(el, st);
       if (el.setCustomValidity) el.setCustomValidity("");
+      syncBalanceAmountField(el);
+      if (el.hasAttribute("data-available-balance") && el.validity && !el.validity.valid) {
+        st.show = true;
+        dirtyState.set(el, st);
+        if (!supportsUserInvalid) {
+          el.classList.add("user-invalid-fallback");
+        }
+      }
       syncField(el, false);
     });
 
@@ -245,10 +327,58 @@
     });
   }
 
+  // 5. Dashboard Balance & History Visibility Toggle
+  function initBalancePrivacyToggle() {
+    const STORAGE_KEY = "xps-hide-balances";
+    const toggles = document.querySelectorAll("[data-balance-eye-toggle]");
+    const maskables = document.querySelectorAll("[data-maskable-amount]");
+    if (!toggles.length || !maskables.length) return;
+
+    const applyMaskState = (hidden) => {
+      maskables.forEach((el) => {
+        if (!el.dataset.rawValue) {
+          el.dataset.rawValue = el.textContent.trim();
+        }
+        el.textContent = hidden ? el.dataset.maskValue || "••••••" : el.dataset.rawValue;
+      });
+
+      toggles.forEach((btn) => {
+        btn.setAttribute("aria-pressed", hidden ? "true" : "false");
+        btn.setAttribute(
+          "aria-label",
+          hidden ? "Show account balance and transaction amounts" : "Hide account balance and transaction amounts"
+        );
+        const openIcon = btn.querySelector("[data-eye-open]");
+        const closedIcon = btn.querySelector("[data-eye-closed]");
+        const label = btn.querySelector("[data-eye-label]");
+        if (openIcon) openIcon.classList.toggle("hidden", hidden);
+        if (closedIcon) closedIcon.classList.toggle("hidden", !hidden);
+        if (label) label.textContent = hidden ? "Show Amounts" : "Hide Amounts";
+      });
+    };
+
+    let isHidden = false;
+    try {
+      isHidden = localStorage.getItem(STORAGE_KEY) === "1";
+    } catch (_) {}
+    applyMaskState(isHidden);
+
+    toggles.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        isHidden = !isHidden;
+        try {
+          localStorage.setItem(STORAGE_KEY, isHidden ? "1" : "0");
+        } catch (_) {}
+        applyMaskState(isHidden);
+      });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initTheme();
     initNetworkMonitor();
     initValidation();
     initNavigationAndAlerts();
+    initBalancePrivacyToggle();
   });
 })();

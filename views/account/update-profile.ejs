@@ -23,18 +23,20 @@
           src="<%= currentUser.avatar || '' %>"
           alt="Avatar Preview"
           class="w-20 h-20 rounded-full object-cover border-2 border-mint-500 <%= currentUser.avatar ? '' : 'hidden' %>"
+          onerror="this.classList.add('hidden');var fb=document.getElementById('avatar-fallback');if(fb){fb.classList.remove('hidden');fb.classList.add('flex');}"
         />
-        <div id="avatar-fallback" class="w-20 h-20 rounded-full bg-mint-500 text-obsidian-900 font-black text-xl flex items-center justify-center <%= currentUser.avatar ? 'hidden' : '' %>">
+        <div id="avatar-fallback" class="w-20 h-20 rounded-full bg-mint-500 text-obsidian-900 font-black text-xl items-center justify-center <%= currentUser.avatar ? 'hidden' : 'flex' %>">
           <%= (currentUser.firstName || 'U')[0] %><%= (currentUser.lastName || 'X')[0] %>
         </div>
         <div class="flex-1 w-full">
           <label for="avatar" class="block text-sm font-semibold mb-1">Profile Picture (Cloudinary)</label>
-          <p class="text-xs xps-muted mb-2">Optional. Upload JPG, PNG, or WebP up to 5MB.</p>
+          <p class="text-xs xps-muted mb-2">Optional. Upload JPG, PNG, WebP, or GIF up to 8MB.</p>
+          <input type="hidden" id="avatar-data-url" name="avatarDataUrl" value="" />
           <input
             id="avatar"
             name="image"
             type="file"
-            accept="image/png,image/jpeg,image/webp"
+            accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
             onchange="previewAvatar(event)"
             class="block w-full text-xs file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:font-bold file:bg-mint-500 file:text-obsidian-900 hover:file:opacity-90 cursor-pointer"
           />
@@ -120,9 +122,34 @@
     if (!file) return;
     var preview = document.getElementById("avatar-preview");
     var fallback = document.getElementById("avatar-fallback");
-    preview.src = URL.createObjectURL(file);
+    var dataInput = document.getElementById("avatar-data-url");
+    var objectUrl = URL.createObjectURL(file);
+    preview.src = objectUrl;
     preview.classList.remove("hidden");
-    if (fallback) fallback.classList.add("hidden");
+    if (fallback) {
+      fallback.classList.add("hidden");
+      fallback.classList.remove("flex");
+    }
+
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var maxSide = 360;
+        var scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+        var w = Math.max(1, Math.round((img.width || maxSide) * scale));
+        var h = Math.max(1, Math.round((img.height || maxSide) * scale));
+        var canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, w, h);
+          if (dataInput) dataInput.value = canvas.toDataURL("image/jpeg", 0.85);
+        }
+      } catch (_) {}
+      URL.revokeObjectURL(objectUrl);
+    };
+    img.src = objectUrl;
   }
 </script>
 

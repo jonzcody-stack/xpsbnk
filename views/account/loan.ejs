@@ -7,6 +7,13 @@
     <p class="text-sm xps-muted mt-1">Submit a personal, mortgage, or business capital loan request directly to XPSBank underwriting.</p>
   </div>
 
+  <% if (!currentUser.isVerified) { %>
+    <div class="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-300 flex flex-wrap items-center justify-between gap-3">
+      <span><strong>Email Verification Required:</strong> Loan applications are disabled until your email address is verified.</span>
+      <a href="/account/profile" class="px-4 py-1.5 rounded-full bg-amber-400 text-obsidian-900 font-bold text-xs">Verify in Profile</a>
+    </div>
+  <% } %>
+
   <div class="rounded-3xl xps-surface border p-6 sm:p-8">
     <form action="/account/loan/request" method="POST" class="space-y-4">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -47,8 +54,8 @@
         <textarea id="narration" name="narration" rows="4" required minlength="5" placeholder="Describe how you plan to use the loan..." class="xps-input"></textarea>
       </div>
 
-      <button type="submit" data-loading-text="Submitting Application..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
-        Submit Loan Application
+      <button type="submit" <%= !currentUser.isVerified ? 'disabled' : '' %> data-loading-text="Submitting Application..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base <%= !currentUser.isVerified ? 'opacity-50 cursor-not-allowed' : 'xps-btn-scale' %>">
+        <%= !currentUser.isVerified ? 'Verify Email to Submit Loan Application' : 'Submit Loan Application' %>
       </button>
     </form>
   </div>

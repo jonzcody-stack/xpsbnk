@@ -9,15 +9,16 @@
   <!-- Profile Hero Banner -->
   <section class="rounded-3xl bg-obsidian-900 text-white border border-slate-800 p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
     <div class="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
-      <div class="relative">
+      <div class="relative group">
         <% if (currentUser.avatar) { %>
           <img
+            id="profile-avatar-img"
             src="<%= currentUser.avatar %>"
             alt="<%= currentUser.fullName %>"
             class="w-24 h-24 rounded-full object-cover border-2 border-mint-500 shadow-lg"
-            onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden')"
+            onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');this.nextElementSibling.classList.add('flex')"
           />
-          <div class="hidden w-24 h-24 rounded-full bg-mint-500 text-obsidian-900 font-black text-2xl flex items-center justify-center">
+          <div class="hidden w-24 h-24 rounded-full bg-mint-500 text-obsidian-900 font-black text-2xl items-center justify-center">
             <%= (currentUser.firstName || 'U')[0] %><%= (currentUser.lastName || 'X')[0] %>
           </div>
         <% } else { %>
@@ -25,6 +26,18 @@
             <%= (currentUser.firstName || 'U')[0] %><%= (currentUser.lastName || 'X')[0] %>
           </div>
         <% } %>
+
+        <form id="quick-avatar-form" action="/account/profile/avatar" method="POST" enctype="multipart/form-data" class="absolute -bottom-1 -right-1">
+          <input type="hidden" id="quick-avatar-data-url" name="avatarDataUrl" value="" />
+          <label for="quick-avatar-input" title="Upload profile photo" class="w-8 h-8 rounded-full bg-mint-500 text-obsidian-900 border-2 border-obsidian-900 flex items-center justify-center cursor-pointer shadow hover:scale-105 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+            </svg>
+            <span class="visually-hidden">Change profile photo</span>
+          </label>
+          <input id="quick-avatar-input" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" class="hidden" onchange="submitQuickAvatar(event)" />
+        </form>
       </div>
 
       <div>
@@ -149,5 +162,41 @@
     </section>
   </div>
 </div>
+
+<script>
+  function submitQuickAvatar(event) {
+    var input = event.target;
+    var file = input.files && input.files[0];
+    var form = document.getElementById("quick-avatar-form");
+    var dataInput = document.getElementById("quick-avatar-data-url");
+    if (!file || !form) return;
+
+    var img = new Image();
+    var objectUrl = URL.createObjectURL(file);
+    img.onload = function () {
+      try {
+        var maxSide = 360;
+        var scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+        var w = Math.max(1, Math.round((img.width || maxSide) * scale));
+        var h = Math.max(1, Math.round((img.height || maxSide) * scale));
+        var canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext("2d");
+        if (ctx && dataInput) {
+          ctx.drawImage(img, 0, 0, w, h);
+          dataInput.value = canvas.toDataURL("image/jpeg", 0.85);
+        }
+      } catch (_) {}
+      URL.revokeObjectURL(objectUrl);
+      form.submit();
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(objectUrl);
+      form.submit();
+    };
+    img.src = objectUrl;
+  }
+</script>
 
 <%- include('../partials/dashboard-footer') %>

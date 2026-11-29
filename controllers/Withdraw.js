@@ -41,6 +41,14 @@ exports.CryptoWithdrawalLogic = async (req, res) => {
     const wallet = sanitizeText(req.body.wallet || "");
     const walletAddress = sanitizeText(req.body.walletAddress || req.body.cryptoAddress || "");
 
+    if (!user.isVerified) {
+      req.flash(
+        "warning",
+        "Account verification required: please verify your email in Profile to unlock cryptocurrency withdrawals."
+      );
+      return res.redirect("/account/withdraw/crypto");
+    }
+
     if (!Number.isFinite(amount) || amount <= 0) {
       req.flash("error", "Please enter a valid withdrawal amount greater than $0.");
       return res.redirect("/account/withdraw/crypto");
@@ -51,8 +59,13 @@ exports.CryptoWithdrawalLogic = async (req, res) => {
       return res.redirect("/account/withdraw/crypto");
     }
 
-    if (user.balance < amount) {
-      req.flash("error", "Insufficient balance for this withdrawal.");
+    if (Number(user.balance || 0) < amount) {
+      req.flash(
+        "warning",
+        `Amount ($${amount.toLocaleString()}) exceeds your available balance ($${Number(
+          user.balance || 0
+        ).toLocaleString()}). Please enter an amount less than or equal to your available balance.`
+      );
       return res.redirect("/account/withdraw/crypto");
     }
 
@@ -135,6 +148,14 @@ exports.BankWithdrawalLogic = async (req, res) => {
     const accountNumber = sanitizeText(req.body.accountNumber || "");
     const routingNumber = sanitizeText(req.body.routingNumber || "");
 
+    if (!user.isVerified) {
+      req.flash(
+        "warning",
+        "Account verification required: please verify your email in Profile to unlock bank withdrawals."
+      );
+      return res.redirect("/account/withdraw/bank");
+    }
+
     if (!Number.isFinite(amount) || amount <= 0) {
       req.flash("error", "Please enter a valid withdrawal amount greater than $0.");
       return res.redirect("/account/withdraw/bank");
@@ -145,8 +166,13 @@ exports.BankWithdrawalLogic = async (req, res) => {
       return res.redirect("/account/withdraw/bank");
     }
 
-    if (user.balance < amount) {
-      req.flash("error", "Insufficient balance for this withdrawal.");
+    if (Number(user.balance || 0) < amount) {
+      req.flash(
+        "warning",
+        `Amount ($${amount.toLocaleString()}) exceeds your available balance ($${Number(
+          user.balance || 0
+        ).toLocaleString()}). Please enter an amount less than or equal to your available balance.`
+      );
       return res.redirect("/account/withdraw/bank");
     }
 

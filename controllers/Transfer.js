@@ -8,6 +8,7 @@ const {
   SUPPORT_EMAIL,
 } = require("../utils/email");
 const { generateReference, sanitizeText } = require("../utils/helpers");
+const { UNVERIFIED_DOMESTIC_TRANSFER_LIMIT } = require("../middleware");
 
 exports.RenderDomesticTransferView = (req, res) => {
   res.render("account/transfer");
@@ -22,6 +23,37 @@ exports.GenerateOtpLogic = async (req, res) => {
     const user = await User.findById(req.user._id);
     if (!user) {
       return res.status(401).json({ ok: false, error: "Session expired. Please sign in again." });
+    }
+
+    if (req.body && req.body.rail === "wire" && !user.isVerified) {
+      return res.status(403).json({
+        ok: false,
+        error: "Email verification required before sending international wire transfers.",
+      });
+    }
+
+    if (req.body && req.body.amount !== undefined) {
+      const requestedAmount = Number(req.body.amount);
+      if (!Number.isFinite(requestedAmount) || requestedAmount <= 0) {
+        return res.status(400).json({
+          ok: false,
+          error: "Please enter a valid amount greater than $0.00.",
+        });
+      }
+      if (requestedAmount > Number(user.balance || 0)) {
+        return res.status(400).json({
+          ok: false,
+          error: `Amount ($${requestedAmount.toLocaleString()}) exceeds your available balance ($${Number(
+            user.balance || 0
+          ).toLocaleString()}).`,
+        });
+      }
+      if (!user.isVerified && req.body.rail !== "wire" && requestedAmount > UNVERIFIED_DOMESTIC_TRANSFER_LIMIT) {
+        return res.status(403).json({
+          ok: false,
+          error: `Unverified accounts are limited to $${UNVERIFIED_DOMESTIC_TRANSFER_LIMIT.toLocaleString()} per domestic transfer. Verify your email in Profile to send higher amounts.`,
+        });
+      }
     }
 
     const genOtp = otpGenerator.generate(6, {
@@ -81,6 +113,24 @@ exports.DomesticTransferLogic = async (req, res) => {
       return res.redirect("/account/domestic-transfer");
     }
 
+    if (!user.isVerified && amount > UNVERIFIED_DOMESTIC_TRANSFER_LIMIT) {
+      req.flash(
+        "warning",
+        `Unverified accounts are limited to $${UNVERIFIED_DOMESTIC_TRANSFER_LIMIT.toLocaleString()} per domestic transfer. Please verify your email in Profile to unlock unlimited transfers.`
+      );
+      return res.redirect("/account/domestic-transfer");
+    }
+
+    if (Number(user.balance || 0) < amount) {
+      req.flash(
+        "warning",
+        `Amount ($${amount.toLocaleString()}) exceeds your available balance ($${Number(
+          user.balance || 0
+        ).toLocaleString()}). Please enter an amount less than or equal to your available balance.`
+      );
+      return res.redirect("/account/domestic-transfer");
+    }
+
     if (!accountName || !accountNumber || !bankName) {
       req.flash("error", "Please enter recipient account name, account number, and bank name.");
       return res.redirect("/account/domestic-transfer");
@@ -98,11 +148,6 @@ exports.DomesticTransferLogic = async (req, res) => {
 
     if (user.otpExpires && new Date(user.otpExpires).getTime() < Date.now()) {
       req.flash("error", "Your OTP has expired. Please request a new OTP.");
-      return res.redirect("/account/domestic-transfer");
-    }
-
-    if (user.balance < amount) {
-      req.flash("warning", "Insufficient available balance for this transfer.");
       return res.redirect("/account/domestic-transfer");
     }
 
@@ -204,8 +249,26 @@ exports.WireTransferLogic = async (req, res) => {
     const narration = sanitizeText(req.body.narration || "International Wire Transfer");
     const otpInput = String(req.body.otpInput || "").trim();
 
+    if (!user.isVerified) {
+      req.flash(
+        "warning",
+        "Account verification required: please verify your email in Profile before sending international wire transfers."
+      );
+      return res.redirect("/account/wire-transfer");
+    }
+
     if (!Number.isFinite(amount) || amount <= 0) {
       req.flash("error", "Please enter a valid wire amount greater than $0.");
+      return res.redirect("/account/wire-transfer");
+    }
+
+    if (Number(user.balance || 0) < amount) {
+      req.flash(
+        "warning",
+        `Amount ($${amount.toLocaleString()}) exceeds your available balance ($${Number(
+          user.balance || 0
+        ).toLocaleString()}). Please enter an amount less than or equal to your available balance.`
+      );
       return res.redirect("/account/wire-transfer");
     }
 
@@ -226,11 +289,6 @@ exports.WireTransferLogic = async (req, res) => {
 
     if (user.otpExpires && new Date(user.otpExpires).getTime() < Date.now()) {
       req.flash("error", "Your OTP has expired. Please request a new OTP.");
-      return res.redirect("/account/wire-transfer");
-    }
-
-    if (user.balance < amount) {
-      req.flash("warning", "Insufficient available balance for this wire transfer.");
       return res.redirect("/account/wire-transfer");
     }
 

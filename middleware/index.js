@@ -23,12 +23,23 @@ exports.isLoggedIn = (req, res, next) => {
   return next();
 };
 
+exports.UNVERIFIED_DOMESTIC_TRANSFER_LIMIT = 500;
+
 exports.isVerified = (req, res, next) => {
   if (req.user && req.user.isVerified === true) {
     return next();
   }
-  req.flash("warning", "Please verify your email address to access full functionality.");
-  return res.redirect("/account/dashboard");
+  const msg =
+    "Account verification required: please verify your email in Profile to unlock wire transfers, withdrawals, virtual cards, and loan applications.";
+  if (req.xhr || (req.headers.accept && req.headers.accept.includes("application/json"))) {
+    return res.status(403).json({ ok: false, error: msg });
+  }
+  req.flash("warning", msg);
+  const referer = req.get("Referrer") || "";
+  if (referer.includes("/account/")) {
+    return res.redirect("back");
+  }
+  return res.redirect("/account/profile");
 };
 
 exports.ensureTransactionsAllowed = (req, res, next) => {

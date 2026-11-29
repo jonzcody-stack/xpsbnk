@@ -1,5 +1,10 @@
 <%- include('../partials/dashboard-header') %>
 
+<%
+  const availBalance = Number(currentUser.balance || 0);
+  const domLimit = currentUser.isVerified ? availBalance : Math.min(availBalance, Number(unverifiedDomesticLimit || 500));
+%>
+
 <div class="max-w-2xl mx-auto space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
@@ -8,9 +13,19 @@
     </div>
     <div class="px-4 py-2 rounded-2xl xps-surface border text-right">
       <div class="text-[11px] font-mono uppercase xps-muted">Available</div>
-      <div class="font-mono font-extrabold text-mint-500">$<%= Number(currentUser.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) %></div>
+      <div class="font-mono font-extrabold text-mint-500">$<%= availBalance.toLocaleString('en-US', { minimumFractionDigits: 2 }) %></div>
+      <% if (!currentUser.isVerified) { %>
+        <div class="text-[11px] font-mono text-amber-400">Unverified limit: $500 max</div>
+      <% } %>
     </div>
   </div>
+
+  <% if (availBalance <= 0) { %>
+    <div class="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-300 flex flex-wrap items-center justify-between gap-3">
+      <span>Your available balance is <strong>$0.00</strong>. Fund your account before initiating a domestic transfer.</span>
+      <a href="/account/fund-account" class="px-4 py-1.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-xs">Fund Account</a>
+    </div>
+  <% } %>
 
   <div class="rounded-3xl xps-surface border p-6 sm:p-8">
     <form id="domestic-transfer-form" action="/account/domestic-transfer" method="POST" class="space-y-5">
@@ -19,8 +34,22 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div class="xps-field">
             <label for="amount" class="block text-sm font-semibold mb-1">Amount (USD) <span class="text-rose-400">*</span></label>
-            <input id="amount" name="amount" type="number" min="1" max="<%= Number(currentUser.balance || 0) %>" step="0.01" required placeholder="0.00" class="xps-input font-mono" data-error="trf-amt-err" />
-            <p id="trf-amt-err" class="xps-error-msg">Enter an amount between $1 and your available balance.</p>
+            <input
+              id="amount"
+              name="amount"
+              type="number"
+              min="1"
+              max="<%= domLimit %>"
+              step="0.01"
+              required
+              placeholder="0.00"
+              class="xps-input font-mono"
+              data-error="trf-amt-err"
+              data-available-balance="<%= availBalance %>"
+              <% if (!currentUser.isVerified) { %>data-unverified-limit="<%= Number(unverifiedDomesticLimit || 500) %>"<% } %>
+            />
+            <p id="trf-amt-err" class="xps-error-msg">Enter an amount up to your available balance.</p>
+            <p data-balance-hint="amount" class="text-xs mt-1 font-mono xps-muted"></p>
           </div>
           <div class="xps-field">
             <label for="accountType" class="block text-sm font-semibold mb-1">Recipient Account Type <span class="text-rose-400">*</span></label>
@@ -108,10 +137,11 @@
     async function sendOtp() {
       statusMsg.textContent = "Requesting 6-digit OTP...";
       try {
+        const amountVal = document.getElementById("amount")?.value;
         const res = await window.xpsFetch("/account/generate-otp", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({}),
+          body: JSON.stringify({ amount: amountVal, rail: "domestic" }),
         });
         statusMsg.textContent = res.message || "OTP generated.";
       } catch (err) {
