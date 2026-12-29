@@ -232,17 +232,23 @@ exports.ResendVerificationEmail = async (req, res) => {
       req.flash("success", `Verification link sent to ${user.email}.`);
     } else {
       const verifyUrl = `${getBaseUrl(req)}/verify-email/?token=${encodeURIComponent(token)}`;
-      if (result.unverifiedDomain) {
+      if (result.unverifiedSender) {
         console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
         req.flash(
           "warning",
-          `Resend is currently in testing mode (only sends to ${result.allowedTestEmail || "your Resend account email"}). Verify a sending domain at resend.com/domains and set RESEND_FROM_EMAIL on Render to email ${user.email}.`
+          `Sender email (${result.senderEmail || "your configured sender"}) is not yet verified in Brevo. Verify it in your Brevo dashboard under Senders & IP, then try again.`
+        );
+      } else if (result.unverifiedDomain) {
+        console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
+        req.flash(
+          "warning",
+          `Resend is currently in testing mode (only sends to ${result.allowedTestEmail || "your Resend account email"}). Configure BREVO_API_KEY + BREVO_SENDER_EMAIL for a single verified Gmail sender, or verify a domain in Resend.`
         );
       } else if (result.fallback) {
         console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
         req.flash(
           "warning",
-          "Email service is not configured yet (missing RESEND_API_KEY). Please add your Resend API key in Render environment variables."
+          "Email service is not configured yet. Add BREVO_API_KEY and BREVO_SENDER_EMAIL (or RESEND_API_KEY) in Render environment variables."
         );
       } else {
         console.error(`[XPSBank Resend Verification Failed for ${user.email}]: ${result.error || "Unknown error"}`);

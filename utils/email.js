@@ -1,3 +1,4 @@
+const https = require("https");
 const { Resend } = require("resend");
 
 const BRAND_NAME = "XPSBank";
@@ -22,6 +23,130 @@ function getResendClient() {
 function getFromEmail() {
   const configured = process.env.RESEND_FROM_EMAIL ? process.env.RESEND_FROM_EMAIL.trim() : "";
   return configured || DEFAULT_FROM;
+}
+
+function parseSender(raw, defaultName = BRAND_NAME) {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const angleMatch = trimmed.match(/^(.*?)\s*<([^>]+)>$/);
+  if (angleMatch) {
+    const email = angleMatch[2].trim();
+    const name = angleMatch[1].trim().replace(/^["']|["']$/g, "") || defaultName;
+    if (!email.includes("@")) return null;
+    return { name, email };
+  }
+  if (!trimmed.includes("@")) return null;
+  return { name: defaultName, email: trimmed };
+}
+
+function getBrevoSender() {
+  const nameOverride = process.env.BREVO_SENDER_NAME ? process.env.BREVO_SENDER_NAME.trim() : BRAND_NAME;
+  const brevoRaw = process.env.BREVO_SENDER_EMAIL ? process.env.BREVO_SENDER_EMAIL.trim() : "";
+  if (brevoRaw) {
+    return parseSender(brevoRaw, nameOverride);
+  }
+  const resendRaw = process.env.RESEND_FROM_EMAIL ? process.env.RESEND_FROM_EMAIL.trim() : "";
+  if (resendRaw && !resendRaw.toLowerCase().includes("onboarding@resend.dev")) {
+    return parseSender(resendRaw, nameOverride);
+  }
+  return null;
+}
+
+function postJsonHttps({ hostname, path, headers, body, timeoutMs = 8000 }) {
+  return new Promise((resolve, reject) => {
+    const payload = JSON.stringify(body);
+    const req = https.request(
+      {
+        hostname,
+        port: 443,
+        path,
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(payload),
+          Accept: "application/json",
+          ...headers,
+        },
+      },
+      (res) => {
+        let data = "";
+        res.on("data", (chunk) => {
+          data += chunk;
+        });
+        res.on("end", () => {
+          let parsed = null;
+          if (data) {
+            try {
+              parsed = JSON.parse(data);
+            } catch (_) {
+              parsed = { raw: data };
+            }
+          }
+          resolve({ statusCode: res.statusCode || 0, body: parsed });
+        });
+      }
+    );
+
+    req.setTimeout(timeoutMs, () => {
+      req.destroy(new Error("Email provider timeout"));
+    });
+
+    req.on("error", (err) => reject(err));
+    req.write(payload);
+    req.end();
+  });
+}
+
+async function sendViaBrevo({ apiKey, recipients, subject, html, text = "" }) {
+  const sender = getBrevoSender();
+  if (!sender) {
+    console.warn(`[XPSBank Email Fallback] BREVO_API_KEY is set, but BREVO_SENDER_EMAIL is missing or invalid. Skipped sending "${subject}" to ${recipients.join(", ")}`);
+    return { ok: false, provider: "brevo", fallback: true, error: "BREVO_SENDER_EMAIL not configured" };
+  }
+
+  try {
+    const payload = {
+      sender,
+      to: recipients.map((email) => ({ email })),
+      subject,
+      htmlContent: html,
+    };
+    if (text) payload.textContent = text;
+
+    const response = await postJsonHttps({
+      hostname: "api.brevo.com",
+      path: "/v3/smtp/email",
+      headers: { "api-key": apiKey },
+      body: payload,
+      timeoutMs: 8000,
+    });
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return { ok: true, provider: "brevo", id: response.body?.messageId || null };
+    }
+
+    const msg =
+      (response.body && (response.body.message || response.body.error || response.body.raw)) ||
+      `Brevo API returned HTTP ${response.statusCode}`;
+    const isUnverifiedSender =
+      /sender/i.test(msg) && /(not\s+valid|not\s+verified|unverified|does\s+not\s+exist|not\s+activated)/i.test(msg);
+
+    console.error(
+      `[XPSBank Brevo Error] status=${response.statusCode} code=${response.body?.code || "n/a"} from=${sender.email}: ${msg}`
+    );
+    return {
+      ok: false,
+      provider: "brevo",
+      statusCode: response.statusCode,
+      unverifiedSender: isUnverifiedSender,
+      senderEmail: sender.email,
+      error: msg,
+    };
+  } catch (err) {
+    console.error("[XPSBank Brevo Exception]", err.message);
+    return { ok: false, provider: "brevo", error: err.message };
+  }
 }
 
 function escapeHtml(value) {
@@ -163,10 +288,16 @@ async function sendEmail({ to, subject, html, text = "" }) {
     return { ok: false, skipped: true, error: "No recipient provided" };
   }
 
+  // Primary HTTP provider for single verified sender (e.g. Gmail on Render free tier): Brevo
+  const brevoApiKey = process.env.BREVO_API_KEY ? process.env.BREVO_API_KEY.trim() : "";
+  if (brevoApiKey) {
+    return sendViaBrevo({ apiKey: brevoApiKey, recipients, subject, html, text });
+  }
+
   const client = getResendClient();
   if (!client) {
-    console.warn(`[XPSBank Email Fallback] RESEND_API_KEY not configured. Skipped sending "${subject}" to ${recipients.join(", ")}`);
-    return { ok: false, fallback: true, error: "RESEND_API_KEY not configured" };
+    console.warn(`[XPSBank Email Fallback] Neither BREVO_API_KEY nor RESEND_API_KEY is configured. Skipped sending "${subject}" to ${recipients.join(", ")}`);
+    return { ok: false, fallback: true, error: "No email provider API key configured" };
   }
 
   try {
@@ -194,18 +325,19 @@ async function sendEmail({ to, subject, html, text = "" }) {
         console.warn(`[XPSBank Email Notice] Resend testing mode (from: ${fromEmail}) only permits sending to ${match ? match[1] : "your Resend account email"}. Verify a domain at resend.com/domains and set RESEND_FROM_EMAIL on Render to email "${recipients.join(", ")}".`);
         return {
           ok: false,
+          provider: "resend",
           unverifiedDomain: true,
           allowedTestEmail: match ? match[1] : null,
           error: msg,
         };
       }
       console.error(`[XPSBank Email Error] status=${result.error.statusCode || "n/a"} name=${result.error.name || "error"} from=${fromEmail}: ${msg}`);
-      return { ok: false, statusCode: result.error.statusCode || null, error: msg };
+      return { ok: false, provider: "resend", statusCode: result.error.statusCode || null, error: msg };
     }
-    return { ok: true, id: result?.data?.id || null };
+    return { ok: true, provider: "resend", id: result?.data?.id || null };
   } catch (err) {
     console.error("[XPSBank Email Exception]", err.message);
-    return { ok: false, error: err.message };
+    return { ok: false, provider: "resend", error: err.message };
   }
 }
 
@@ -214,6 +346,7 @@ const EmailObj = {
   SUPPORT_EMAIL,
   getBaseUrl,
   sendEmail,
+  parseSender,
 };
 
 EmailObj.verificationMessage = (hostOrReq, emailToken, firstName = "Customer") => {

@@ -39,11 +39,17 @@ exports.PasswordResetLogic = async (req, res) => {
 
     if (!emailResult.ok) {
       const resetUrl = `${getBaseUrl(req)}/reset/${token}`;
-      if (emailResult.unverifiedDomain) {
+      if (emailResult.unverifiedSender) {
         console.log(`[XPSBank Password Reset URL for ${user.email}]: ${resetUrl}`);
         req.flash(
           "warning",
-          `Resend is currently in testing mode (only sends to ${emailResult.allowedTestEmail || "your Resend account email"}). Verify a domain at resend.com/domains to email ${user.email}, or check the server console for the reset link.`
+          `Sender email (${emailResult.senderEmail || "your configured sender"}) is not yet verified in Brevo. Verify it in Brevo under Senders & IP, then retry.`
+        );
+      } else if (emailResult.unverifiedDomain) {
+        console.log(`[XPSBank Password Reset URL for ${user.email}]: ${resetUrl}`);
+        req.flash(
+          "warning",
+          `Resend is currently in testing mode (only sends to ${emailResult.allowedTestEmail || "your Resend account email"}). Configure BREVO_API_KEY + BREVO_SENDER_EMAIL for a single verified Gmail sender, or verify a domain at resend.com/domains.`
         );
       } else {
         req.flash(
@@ -109,11 +115,17 @@ exports.PinResetLogic = async (req, res) => {
 
     if (!emailResult.ok) {
       const resetUrl = `${getBaseUrl(req)}/reset-pin/${token}`;
-      if (emailResult.unverifiedDomain) {
+      if (emailResult.unverifiedSender) {
         console.log(`[XPSBank PIN Reset URL for ${user.email}]: ${resetUrl}`);
         req.flash(
           "warning",
-          `Resend is currently in testing mode (only sends to ${emailResult.allowedTestEmail || "your Resend account email"}). Verify a domain at resend.com/domains to email ${user.email}, or check the server console for the PIN reset link.`
+          `Sender email (${emailResult.senderEmail || "your configured sender"}) is not yet verified in Brevo. Verify it in Brevo under Senders & IP, then retry.`
+        );
+      } else if (emailResult.unverifiedDomain) {
+        console.log(`[XPSBank PIN Reset URL for ${user.email}]: ${resetUrl}`);
+        req.flash(
+          "warning",
+          `Resend is currently in testing mode (only sends to ${emailResult.allowedTestEmail || "your Resend account email"}). Configure BREVO_API_KEY + BREVO_SENDER_EMAIL for a single verified Gmail sender, or verify a domain at resend.com/domains.`
         );
       } else {
         req.flash(
