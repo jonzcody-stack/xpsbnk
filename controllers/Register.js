@@ -15,6 +15,7 @@ const {
   sanitizeText,
   isValidEmail,
 } = require("../utils/helpers");
+const { ensureUserRoutingNumbers } = require("../utils/ledger");
 
 exports.RenderSignUpForm = (req, res) => {
   if (req.user) {
@@ -125,6 +126,8 @@ exports.RegistrationLogic = async (req, res) => {
         },
       ],
     });
+
+    await ensureUserRoutingNumbers(newUser, User);
 
     await new Promise((resolve, reject) => {
       User.register(newUser, password, (err) => {

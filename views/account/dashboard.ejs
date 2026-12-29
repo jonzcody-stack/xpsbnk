@@ -2,7 +2,9 @@
 
 <%
   const fmtMoney = (val) => '$' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const txns = Array.isArray(currentUser.transactions) ? [...currentUser.transactions].reverse() : [];
+  const txns = Array.isArray(currentUser.transactions)
+    ? [...currentUser.transactions].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
+    : [];
   const recentTxns = txns.slice(0, 6);
   const cardBrand = (currentUser.card && currentUser.card.cardBrand) ? currentUser.card.cardBrand : 'visa';
   const cardStatus = (currentUser.card && currentUser.card.cardStatus) ? currentUser.card.cardStatus : 'inactive';

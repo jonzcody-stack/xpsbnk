@@ -6,6 +6,7 @@ const {
   SUPPORT_EMAIL,
 } = require("../utils/email");
 const { generateReference, sanitizeText } = require("../utils/helpers");
+const { ensureUserRoutingNumbers } = require("../utils/ledger");
 
 const CRYPTO_WALLETS = [
   { name: "Bitcoin (BTC)", addr: "bc1qsv4m57ldyxu3nfnn57v7y0utmp5wplu3vpy8m8", tag: "BTC Network" },
@@ -20,26 +21,54 @@ const BANK_TRANSFER_METHODS = [
   "Bank Transfer (Wire)",
 ];
 
-function getDepositBankDetails() {
+function getSharedBankInfo() {
   return {
-    accountHolder: process.env.DEPOSIT_BANK_ACCOUNT_HOLDER || "Daniel Okwukogu",
-    accountNumber: process.env.DEPOSIT_BANK_ACCOUNT_NUMBER || "218765247438",
-    accountType: process.env.DEPOSIT_BANK_ACCOUNT_TYPE || "Checking",
-    achRouting: process.env.DEPOSIT_BANK_ACH_ROUTING || "101019644",
-    bankName: process.env.DEPOSIT_BANK_NAME || "Lead",
+    bankName: process.env.DEPOSIT_BANK_NAME || "XPS Bank",
     bankAddress: process.env.DEPOSIT_BANK_ADDRESS || "1801 Main St., Kansas City, MO 64108",
-    wireRouting: process.env.DEPOSIT_BANK_WIRE_ROUTING || "101019644",
   };
 }
 
-exports.RenderFundAccountView = (req, res) => {
-  const activeTab = String(req.query.tab || "bank").toLowerCase() === "crypto" ? "crypto" : "bank";
-  res.render("account/fund", {
-    activeTab,
-    bankDetails: getDepositBankDetails(),
-    bankTransferMethods: BANK_TRANSFER_METHODS,
-    cryptoWallets: CRYPTO_WALLETS,
-  });
+function buildUserBankDetails(user) {
+  const shared = getSharedBankInfo();
+  const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
+  return {
+    // Fixed from the user's account profile
+    accountHolder: fullName || user.fullName || "Account Holder",
+    accountNumber: String(user.accountNumber || ""),
+    accountType: user.accountType || "Savings",
+    // Uniquely generated per user account
+    achRouting: String(user.achRoutingNumber || ""),
+    wireRouting: String(user.wireRoutingNumber || ""),
+    // Shared XPS Bank details across all accounts
+    bankName: shared.bankName,
+    bankAddress: shared.bankAddress,
+  };
+}
+
+exports.RenderFundAccountView = async (req, res) => {
+  try {
+    const activeTab = String(req.query.tab || "bank").toLowerCase() === "crypto" ? "crypto" : "bank";
+    const user = await User.findById(req.user._id);
+    if (!user) return res.redirect("/u/signin");
+
+    const routingChanged = await ensureUserRoutingNumbers(user, User);
+    if (routingChanged) {
+      await user.save();
+    }
+    req.user = user;
+    if (res.locals) res.locals.currentUser = user;
+
+    return res.render("account/fund", {
+      activeTab,
+      bankDetails: buildUserBankDetails(user),
+      bankTransferMethods: BANK_TRANSFER_METHODS,
+      cryptoWallets: CRYPTO_WALLETS,
+    });
+  } catch (err) {
+    console.error("[RenderFundAccount Error]", err);
+    req.flash("error", "Unable to load deposit details right now. Please try again.");
+    return res.redirect("/account/dashboard");
+  }
 };
 
 exports.FundAccountLogic = async (req, res) => {
@@ -52,15 +81,22 @@ exports.FundAccountLogic = async (req, res) => {
     const user = await User.findById(req.user._id);
     if (!user) return res.redirect("/u/signin");
 
+    if (isBankDeposit) {
+      await ensureUserRoutingNumbers(user, User);
+    }
+
     const amount = Number(req.body.amount);
     const method = sanitizeText(req.body.method);
-    const hash = sanitizeText(req.body.hash);
+    const rawHash = sanitizeText(req.body.hash || "");
     const senderName = sanitizeText(req.body.senderName || "");
 
-    let address = sanitizeText(req.body.address);
+    const reference = generateReference("DEP");
+    const hash = rawHash;
+
+    let address = sanitizeText(req.body.address || "");
     if (isBankDeposit) {
-      const bank = getDepositBankDetails();
-      address = `${bank.bankName} Bank — ${bank.accountHolder} — Acct ${bank.accountNumber} (${bank.accountType})`;
+      const bank = buildUserBankDetails(user);
+      address = `${bank.bankName} — ${bank.accountHolder} — Acct ${bank.accountNumber} (${bank.accountType}) | ACH: ${bank.achRouting} | Wire: ${bank.wireRouting}`;
     }
 
     if (!Number.isFinite(amount) || amount < 50) {
@@ -68,26 +104,23 @@ exports.FundAccountLogic = async (req, res) => {
       return res.redirect(`/account/fund-account?tab=${fallbackTab}`);
     }
 
-    if (!method || !address || !hash || hash.length < 6) {
-      req.flash(
-        "error",
-        isBankDeposit
-          ? "Please select a bank transfer method and enter a valid transfer reference (min 6 characters)."
-          : "Please select a payment method and enter a valid transaction hash / reference."
-      );
-      return res.redirect(`/account/fund-account?tab=${fallbackTab}`);
+    if (isBankDeposit) {
+      if (!method || !BANK_TRANSFER_METHODS.includes(method)) {
+        req.flash("error", "Please select a valid bank transfer method.");
+        return res.redirect("/account/fund-account?tab=bank");
+      }
+    } else {
+      if (!method || !address || !hash || hash.length < 6) {
+        req.flash("error", "Please select a payment method and enter a valid transaction hash / reference.");
+        return res.redirect("/account/fund-account?tab=crypto");
+      }
     }
 
-    if (isBankDeposit && !BANK_TRANSFER_METHODS.includes(method)) {
-      req.flash("error", "Please select a valid bank transfer method.");
-      return res.redirect("/account/fund-account?tab=bank");
-    }
-
-    const reference = generateReference("DEP");
     const now = new Date();
-    const shortHash = `${hash.slice(0, 14)}${hash.length > 14 ? "..." : ""}`;
+    const displayRef = hash || reference;
+    const shortHash = `${displayRef.slice(0, 14)}${displayRef.length > 14 ? "..." : ""}`;
     const narration = isBankDeposit
-      ? `Bank: ${address}${senderName ? ` | Sender: ${senderName}` : ""} | Ref: ${hash}`
+      ? `Bank: ${address}${senderName ? ` | Sender: ${senderName}` : ""}${hash ? ` | Ref: ${hash}` : ""}`
       : `Deposit address: ${address} | Hash: ${hash}`;
 
     user.deposits.push({
@@ -95,7 +128,7 @@ exports.FundAccountLogic = async (req, res) => {
       amount,
       method,
       address,
-      hash,
+      hash: displayRef,
       date: now,
       status: "pending",
     });
@@ -128,7 +161,7 @@ exports.FundAccountLogic = async (req, res) => {
         user.firstName,
         user.lastName,
         user.email,
-        senderName ? `${hash} (Sender: ${senderName})` : hash,
+        senderName ? `${displayRef} (Sender: ${senderName})` : displayRef,
         method,
         amount,
         reference

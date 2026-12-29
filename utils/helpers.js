@@ -21,9 +21,29 @@ exports.Login = (user, req, res) => {
 };
 
 const refNanoid = customAlphabet("0123456789ABCDEFGHJKLMNPQRSTUVWXYZ", 8);
-exports.generateReference = (prefix = "XPS") => {
-  const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+exports.generateReference = (prefix = "XPS", dateObj = null) => {
+  const dt = dateObj ? new Date(dateObj) : new Date();
+  const validDt = Number.isNaN(dt.getTime()) ? new Date() : dt;
+  const datePart = validDt.toISOString().slice(0, 10).replace(/-/g, "");
   return `${prefix}-${datePart}-${refNanoid()}`;
+};
+
+// Generate a 9-digit US ABA-checksum-compliant routing number
+exports.generateRoutingNumber = () => {
+  // Valid Federal Reserve routing symbol prefixes (first 2 digits)
+  const prefixes = ["02", "04", "06", "07", "08", "09", "10", "11", "12"];
+  const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+  const digits = [Number(prefix[0]), Number(prefix[1])];
+  while (digits.length < 8) {
+    digits.push(Math.floor(Math.random() * 10));
+  }
+  const weightedSum =
+    3 * (digits[0] + digits[3] + digits[6]) +
+    7 * (digits[1] + digits[4] + digits[7]) +
+    1 * (digits[2] + digits[5]);
+  const checkDigit = (10 - (weightedSum % 10)) % 10;
+  digits.push(checkDigit);
+  return digits.join("");
 };
 
 // Generate valid Luhn-compliant 16-digit Visa or Mastercard number

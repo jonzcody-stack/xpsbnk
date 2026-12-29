@@ -3,13 +3,13 @@
 <%
   const currentTab = typeof activeTab === 'string' && activeTab === 'crypto' ? 'crypto' : 'bank';
   const bank = bankDetails || {
-    accountHolder: 'Daniel Okwukogu',
-    accountNumber: '218765247438',
-    accountType: 'Checking',
-    achRouting: '101019644',
-    bankName: 'Lead',
+    accountHolder: currentUser ? currentUser.fullName : 'Account Holder',
+    accountNumber: currentUser ? String(currentUser.accountNumber || '') : '',
+    accountType: currentUser ? (currentUser.accountType || 'Savings') : 'Savings',
+    achRouting: currentUser ? String(currentUser.achRoutingNumber || '') : '',
+    bankName: 'XPS Bank',
     bankAddress: '1801 Main St., Kansas City, MO 64108',
-    wireRouting: '101019644',
+    wireRouting: currentUser ? String(currentUser.wireRoutingNumber || '') : '',
   };
   const transferMethods = Array.isArray(bankTransferMethods) && bankTransferMethods.length
     ? bankTransferMethods
@@ -269,9 +269,8 @@
         </div>
 
         <div class="xps-field">
-          <label for="bank-ref" class="block text-sm font-semibold mb-1">Transfer Reference / Confirmation ID <span class="text-rose-400">*</span></label>
-          <input id="bank-ref" name="hash" type="text" required minlength="6" placeholder="Enter your bank transfer reference or receipt ID" class="xps-input font-mono" data-error="bank-ref-err" />
-          <p id="bank-ref-err" class="xps-error-msg">Enter a valid transfer reference (min 6 characters).</p>
+          <label for="bank-ref" class="block text-sm font-semibold mb-1">Transfer Reference / Confirmation ID <span class="xps-muted font-normal">(Optional)</span></label>
+          <input id="bank-ref" name="hash" type="text" placeholder="Optional — enter bank receipt or reference ID" class="xps-input font-mono" />
         </div>
 
         <button type="submit" data-loading-text="Submitting Bank Deposit..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">

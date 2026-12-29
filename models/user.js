@@ -1,8 +1,10 @@
 const mongoose = require("mongoose");
 const passportLocalMongoose = require("passport-local-mongoose");
 
+const { generateReference } = require("../utils/helpers");
+
 const TransactionSchema = new mongoose.Schema({
-  reference: { type: String, required: true },
+  reference: { type: String, required: true, default: () => generateReference("TXN") },
   amount: { type: Number, required: true },
   fee: { type: Number, default: 0 },
   balanceAfter: { type: Number },
@@ -58,6 +60,8 @@ const UserSchema = new mongoose.Schema({
   // BALANCES & ACCOUNT
   accountType: { type: String, default: "Savings" },
   currency: { type: String, default: "USD" },
+  achRoutingNumber: { type: String, default: "" },
+  wireRoutingNumber: { type: String, default: "" },
   balance: { type: Number, default: 0.0 },
   totalDeposit: { type: Number, default: 0.0 },
   totalWithdrawn: { type: Number, default: 0.0 },

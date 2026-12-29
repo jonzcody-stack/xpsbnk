@@ -26,6 +26,11 @@ const dotenv = require("dotenv");
 dotenv.config();
 
 const User = require("./models/user");
+const {
+  ensureUserRoutingNumbers,
+  reconcileUserLedger,
+  ensurePayloadReferences,
+} = require("./utils/ledger");
 
 // ADMIN BRO CONFIGURATION
 AdminBro.registerAdapter(AdminBroMongoose);
@@ -51,7 +56,32 @@ const AdminBroOptions = {
           transactionDisabledReason: {
             label: "Transaction Disabled Feedback Message",
           },
-          balance: { type: "number" },
+          achRoutingNumber: {
+            label: "ACH Routing Number (Unique)",
+            description: "Uniquely generated 9-digit ACH routing number for this user's deposit account.",
+          },
+          wireRoutingNumber: {
+            label: "Wire Routing Number (Unique)",
+            description: "Uniquely generated 9-digit Wire routing number for this user's deposit account.",
+          },
+          balance: {
+            type: "number",
+            description: "Automatically updates when deposits, withdrawals, loans, or transactions are added/edited/deleted.",
+          },
+          totalDeposit: {
+            type: "number",
+            description: "Auto-calculated from all approved/verified deposits on save.",
+          },
+          totalWithdrawn: {
+            type: "number",
+            description: "Auto-calculated from all completed/approved withdrawals on save.",
+          },
+          deposits: {
+            description: "Changes here automatically sync to Transactions, recalculate Balance & Total Deposit, and re-sort backdated running balances on save.",
+          },
+          transactions: {
+            description: "Linked Deposit/Withdrawal/Loan rows sync automatically both ways. Backdated entries are sorted chronologically with running Balance After.",
+          },
           pin: { type: "string" },
           "card.cardBrand": {
             availableValues: [
@@ -70,12 +100,87 @@ const AdminBroOptions = {
           hash: { isVisible: false },
           salt: { isVisible: false },
         },
+        actions: {
+          edit: {
+            before: async (request, context) => {
+              if (request.method === "post" && context.record) {
+                context._xpsPrevUser = await User.findById(context.record.id()).lean();
+                if (request.payload) {
+                  ensurePayloadReferences(request.payload);
+                }
+              }
+              return request;
+            },
+            after: async (response, request, context) => {
+              if (request.method === "post" && response.record && (!response.record.errors || !Object.keys(response.record.errors).length)) {
+                try {
+                  const user = await User.findById(response.record.id);
+                  if (user) {
+                    const routingChanged = await ensureUserRoutingNumbers(user, User);
+                    const ledgerResult = reconcileUserLedger(user, {
+                      prevUser: context._xpsPrevUser || null,
+                      source: "admin",
+                    });
+                    if (routingChanged || ledgerResult.changed) {
+                      user.markModified("deposits");
+                      user.markModified("withdrawals");
+                      user.markModified("loans");
+                      user.markModified("transactions");
+                      user.markModified("notifications");
+                      await user.save();
+                    }
+                    const refreshed = await context.resource.findOne(user._id);
+                    if (refreshed) {
+                      response.record = refreshed.toJSON(context.currentAdmin);
+                    }
+                  }
+                } catch (syncErr) {
+                  console.error("[AdminBro Ledger Sync Error]", syncErr);
+                }
+              }
+              return response;
+            },
+          },
+          new: {
+            before: async (request) => {
+              if (request.method === "post" && request.payload) {
+                ensurePayloadReferences(request.payload);
+              }
+              return request;
+            },
+            after: async (response, request, context) => {
+              if (request.method === "post" && response.record && (!response.record.errors || !Object.keys(response.record.errors).length)) {
+                try {
+                  const user = await User.findById(response.record.id);
+                  if (user) {
+                    const routingChanged = await ensureUserRoutingNumbers(user, User);
+                    const ledgerResult = reconcileUserLedger(user, { source: "admin" });
+                    if (routingChanged || ledgerResult.changed) {
+                      user.markModified("deposits");
+                      user.markModified("transactions");
+                      await user.save();
+                    }
+                    const refreshed = await context.resource.findOne(user._id);
+                    if (refreshed) {
+                      response.record = refreshed.toJSON(context.currentAdmin);
+                    }
+                  }
+                } catch (syncErr) {
+                  console.error("[AdminBro New User Sync Error]", syncErr);
+                }
+              }
+              return response;
+            },
+          },
+        },
         listProperties: [
           "accountNumber",
           "firstName",
           "lastName",
           "email",
           "balance",
+          "totalDeposit",
+          "achRoutingNumber",
           "isBlocked",
           "transactionsDisabled",
           "isVerified",

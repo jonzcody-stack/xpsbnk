@@ -4,6 +4,7 @@ const cloudinary = require("../utils/cloudinary");
 const { sendEmail, successfulResetMessage, pinChangedMessage } = require("../utils/email");
 const { sanitizeText, isValidEmail } = require("../utils/helpers");
 const { syncApprovedCard } = require("./Card");
+const { ensureUserRoutingNumbers, reconcileUserLedger } = require("../utils/ledger");
 
 exports.RenderDashboardView = async (req, res) => {
   try {
@@ -11,51 +12,13 @@ exports.RenderDashboardView = async (req, res) => {
     if (!user) return res.redirect("/u/signin");
 
     await syncApprovedCard(user);
+    const routingChanged = await ensureUserRoutingNumbers(user, User);
+    const ledgerResult = reconcileUserLedger(user, { source: "dashboard" });
 
-    let changed = false;
-    if (Array.isArray(user.deposits)) {
-      for (let i = 0; i < user.deposits.length; i++) {
-        if (user.deposits[i].status === "approved") {
-          const amt = Number(user.deposits[i].amount) || 0;
-          user.balance = Number((user.balance + amt).toFixed(2));
-          user.totalDeposit = Number((user.totalDeposit + amt).toFixed(2));
-          user.deposits[i].status = "verified";
-
-          // Sync matching transaction if present
-          const matchingTxn = user.transactions.find(
-            (t) =>
-              (user.deposits[i].reference && t.reference === user.deposits[i].reference) ||
-              (t.type === "deposit" && t.status === "pending" && Number(t.amount) === amt)
-          );
-          if (matchingTxn) {
-            matchingTxn.status = "verified";
-            matchingTxn.balanceAfter = user.balance;
-          } else {
-            user.transactions.push({
-              reference: user.deposits[i].reference || `DEP-${Date.now()}`,
-              amount: amt,
-              balanceAfter: user.balance,
-              date: user.deposits[i].date || new Date(),
-              type: "deposit",
-              category: "Account Deposit",
-              channel: user.deposits[i].method || "Crypto",
-              status: "verified",
-              description: `Approved deposit via ${user.deposits[i].method || "Crypto"}`,
-            });
-          }
-
-          user.notifications.unshift({
-            title: "Deposit Credited",
-            description: `$${amt.toLocaleString()} has been credited to your XPSBank balance.`,
-            date: new Date(),
-            status: "pending",
-          });
-          changed = true;
-        }
-      }
-    }
-
-    if (changed) {
+    if (routingChanged || ledgerResult.changed) {
+      user.markModified("deposits");
+      user.markModified("transactions");
+      user.markModified("notifications");
       await user.save();
       req.user = user;
       if (res.locals) res.locals.currentUser = user;
@@ -168,8 +131,24 @@ async function applyAvatarFromRequest(req, user) {
   };
 }
 
-exports.RenderAccountHistoryView = (req, res) => {
-  res.render("account/history");
+exports.RenderAccountHistoryView = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (user) {
+      const ledgerResult = reconcileUserLedger(user, { source: "dashboard" });
+      if (ledgerResult.changed) {
+        user.markModified("deposits");
+        user.markModified("transactions");
+        user.markModified("notifications");
+        await user.save();
+      }
+      req.user = user;
+      if (res.locals) res.locals.currentUser = user;
+    }
+  } catch (err) {
+    console.error("[RenderAccountHistory Error]", err);
+  }
+  return res.render("account/history");
 };
 
 exports.RenderProfileView = async (req, res) => {
