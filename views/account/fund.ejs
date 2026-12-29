@@ -1,24 +1,294 @@
 <%- include('../partials/dashboard-header') %>
 
+<%
+  const currentTab = typeof activeTab === 'string' && activeTab === 'crypto' ? 'crypto' : 'bank';
+  const bank = bankDetails || {
+    accountHolder: 'Daniel Okwukogu',
+    accountNumber: '218765247438',
+    accountType: 'Checking',
+    achRouting: '101019644',
+    bankName: 'Lead',
+    bankAddress: '1801 Main St., Kansas City, MO 64108',
+    wireRouting: '101019644',
+  };
+  const transferMethods = Array.isArray(bankTransferMethods) && bankTransferMethods.length
+    ? bankTransferMethods
+    : ['Bank Transfer (FedNow / RTP)', 'Bank Transfer (ACH)', 'Bank Transfer (Wire)'];
+  const wallets = Array.isArray(cryptoWallets) && cryptoWallets.length
+    ? cryptoWallets
+    : [
+        { name: 'Bitcoin (BTC)', addr: 'bc1qsv4m57ldyxu3nfnn57v7y0utmp5wplu3vpy8m8', tag: 'BTC Network' },
+        { name: 'USDT (TRC-20)', addr: 'TUQH6g13gFKPTj9rzyGUDPQpp47GQPCGvW', tag: 'TRON Network' },
+        { name: 'USDT (ERC-20)', addr: '0xd94D0A4aE4F29bf408c48d8217fB53cb68a11Db9', tag: 'Ethereum Network' },
+        { name: 'Ethereum (ETH)', addr: '0xd94D0A4aE4F29bf408c48d8217fB53cb68a11Db9', tag: 'Mainnet ETH' },
+      ];
+  const bankRows = [
+    { label: 'Account holder', value: bank.accountHolder },
+    { label: 'Account number', value: bank.accountNumber, mono: true },
+    { label: 'Account type', value: bank.accountType },
+    { label: 'ACH routing', value: bank.achRouting, mono: true },
+    { label: 'Bank name', value: bank.bankName },
+    { label: 'Bank address', value: bank.bankAddress },
+    { label: 'Wire routing', value: bank.wireRouting, mono: true },
+  ];
+%>
+
 <div class="max-w-3xl mx-auto space-y-6">
-  <div>
-    <p class="text-xs font-mono uppercase tracking-widest text-mint-500">ONLINE DEPOSIT</p>
-    <h1 class="text-2xl sm:text-3xl font-extrabold" data-i18n="Online Deposit">Fund Your XPSBank Account</h1>
-    <p class="text-sm xps-muted mt-1">Select a crypto deposit network below, copy the wallet address, and submit your transaction reference.</p>
+  <!-- Back Button + Header -->
+  <div class="space-y-4">
+    <a
+      href="/account/dashboard"
+      aria-label="Back to dashboard"
+      class="inline-flex items-center justify-center w-10 h-10 rounded-full border border-[var(--xps-border)] xps-surface-2 hover:border-mint-500/60 transition"
+    >
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+      </svg>
+    </a>
+
+    <div>
+      <p class="text-xs font-mono uppercase tracking-widest text-mint-500">ONLINE DEPOSIT</p>
+      <h1 id="deposit-page-title" class="text-2xl sm:text-3xl font-extrabold mt-0.5">
+        <%= currentTab === 'crypto' ? 'Fund your account with crypto' : 'Add money via bank transfer' %>
+      </h1>
+      <p id="deposit-page-subtitle" class="text-sm xps-muted mt-1">
+        <%= currentTab === 'crypto'
+          ? 'Select a crypto deposit network below, copy the wallet address, and submit your transaction reference.'
+          : 'Make a transfer to your account details below' %>
+      </p>
+    </div>
   </div>
 
-  <div class="rounded-3xl xps-surface border p-6 space-y-6">
+  <!-- Primary Deposit Method Tabs: Bank Transfer | Cryptocurrency -->
+  <div role="tablist" aria-label="Deposit method" class="flex flex-wrap gap-2.5">
+    <button
+      id="tab-btn-bank"
+      type="button"
+      role="tab"
+      aria-selected="<%= currentTab === 'bank' ? 'true' : 'false' %>"
+      aria-controls="panel-bank"
+      onclick="switchDepositTab('bank')"
+      class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-bold transition <%= currentTab === 'bank' ? 'border-mint-500 bg-mint-500/10 text-mint-500' : 'border-[var(--xps-border)] xps-surface-2 xps-muted hover:border-mint-500/50' %>"
+    >
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75z" />
+      </svg>
+      <span>Bank Transfer</span>
+    </button>
+
+    <button
+      id="tab-btn-crypto"
+      type="button"
+      role="tab"
+      aria-selected="<%= currentTab === 'crypto' ? 'true' : 'false' %>"
+      aria-controls="panel-crypto"
+      onclick="switchDepositTab('crypto')"
+      class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-bold transition <%= currentTab === 'crypto' ? 'border-mint-500 bg-mint-500/10 text-mint-500' : 'border-[var(--xps-border)] xps-surface-2 xps-muted hover:border-mint-500/50' %>"
+    >
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <span>Cryptocurrency</span>
+    </button>
+  </div>
+
+  <!-- BANK TRANSFER PANEL -->
+  <div id="panel-bank" role="tabpanel" aria-labelledby="tab-btn-bank" class="space-y-6 <%= currentTab === 'bank' ? '' : 'hidden' %>">
+    <div id="bank-copy-status" class="text-xs font-semibold text-mint-500 min-h-[1rem]" role="status" aria-live="polite"></div>
+
+    <!-- Account Details Card -->
+    <section class="rounded-3xl xps-surface border p-5 sm:p-6 space-y-4">
+      <div class="divide-y divide-[var(--xps-border)]">
+        <% bankRows.forEach(function(row, idx) { %>
+          <div class="py-3.5 first:pt-0 flex items-center justify-between gap-4">
+            <div class="min-w-0">
+              <p class="text-xs xps-muted font-medium"><%= row.label %></p>
+              <p class="text-sm sm:text-base font-bold mt-0.5 break-words <%= row.mono ? 'font-mono tracking-wide' : '' %>">
+                <%= row.value %>
+              </p>
+            </div>
+            <button
+              type="button"
+              data-copy-label="<%= row.label %>"
+              data-copy-value="<%= row.value %>"
+              onclick="copyBankField(this)"
+              aria-label="Copy <%= row.label %>"
+              title="Copy <%= row.label %>"
+              class="bank-copy-btn shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-xl border border-[var(--xps-border)] xps-surface-2 hover:border-mint-500 hover:text-mint-500 transition"
+            >
+              <svg class="copy-icon w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+              </svg>
+              <svg class="check-icon w-4 h-4 hidden text-mint-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+              </svg>
+            </button>
+          </div>
+        <% }); %>
+      </div>
+
+      <button
+        type="button"
+        onclick="shareBankDetails()"
+        class="w-full py-3.5 px-5 rounded-xl bg-mint-500 text-obsidian-900 font-bold text-sm inline-flex items-center justify-center gap-2 xps-btn-scale"
+      >
+        <span>Share</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+        </svg>
+      </button>
+    </section>
+
+    <!-- Methods | Fees | Timelines Info Tabs -->
+    <section class="rounded-3xl xps-surface border p-5 sm:p-6 space-y-4">
+      <div role="tablist" aria-label="Bank transfer information" class="flex flex-wrap gap-2">
+        <button
+          id="info-tab-methods"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="info-panel-methods"
+          onclick="switchBankInfoTab('methods')"
+          class="bank-info-tab px-4 py-1.5 rounded-full border text-xs font-bold transition border-[var(--xps-text)] bg-[var(--xps-surface-2)]"
+        >
+          Methods
+        </button>
+        <button
+          id="info-tab-fees"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="info-panel-fees"
+          onclick="switchBankInfoTab('fees')"
+          class="bank-info-tab px-4 py-1.5 rounded-full border text-xs font-bold transition border-[var(--xps-border)] xps-muted hover:border-mint-500/50"
+        >
+          Fees
+        </button>
+        <button
+          id="info-tab-timelines"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="info-panel-timelines"
+          onclick="switchBankInfoTab('timelines')"
+          class="bank-info-tab px-4 py-1.5 rounded-full border text-xs font-bold transition border-[var(--xps-border)] xps-muted hover:border-mint-500/50"
+        >
+          Timelines
+        </button>
+      </div>
+
+      <div id="info-panel-methods" role="tabpanel" aria-labelledby="info-tab-methods" class="bank-info-panel space-y-4 text-sm">
+        <div>
+          <p class="font-bold">FedNow &amp; RTP</p>
+          <p class="xps-muted mt-0.5">Receive payments instantly, 24/7/365, if the sending bank supports FedNow or RTP.</p>
+        </div>
+        <div class="pt-3 border-t border-[var(--xps-border)]">
+          <p class="font-bold">ACH Transfer</p>
+          <p class="xps-muted mt-0.5">Transfer USD from any U.S. checking or savings account using the ACH routing number above.</p>
+        </div>
+        <div class="pt-3 border-t border-[var(--xps-border)]">
+          <p class="font-bold">Domestic Wire</p>
+          <p class="xps-muted mt-0.5">Send a domestic Fedwire transfer using the wire routing number and bank address above.</p>
+        </div>
+      </div>
+
+      <div id="info-panel-fees" role="tabpanel" aria-labelledby="info-tab-fees" class="bank-info-panel hidden space-y-3 text-sm">
+        <div class="flex items-center justify-between gap-4 py-2 border-b border-[var(--xps-border)]">
+          <div>
+            <p class="font-bold">FedNow &amp; RTP</p>
+            <p class="text-xs xps-muted">Instant incoming transfer</p>
+          </div>
+          <span class="font-mono font-bold text-mint-500">$0.00</span>
+        </div>
+        <div class="flex items-center justify-between gap-4 py-2 border-b border-[var(--xps-border)]">
+          <div>
+            <p class="font-bold">ACH Transfer</p>
+            <p class="text-xs xps-muted">Standard incoming deposit</p>
+          </div>
+          <span class="font-mono font-bold text-mint-500">$0.00</span>
+        </div>
+        <div class="flex items-center justify-between gap-4 py-2 border-b border-[var(--xps-border)]">
+          <div>
+            <p class="font-bold">Domestic Wire</p>
+            <p class="text-xs xps-muted">Your sending bank may charge a wire fee</p>
+          </div>
+          <span class="font-mono font-bold text-mint-500">$0.00</span>
+        </div>
+        <div class="flex items-center justify-between gap-4 pt-1">
+          <p class="xps-muted text-xs font-semibold uppercase">Minimum Deposit</p>
+          <span class="font-mono font-bold">$50.00</span>
+        </div>
+      </div>
+
+      <div id="info-panel-timelines" role="tabpanel" aria-labelledby="info-tab-timelines" class="bank-info-panel hidden space-y-3 text-sm">
+        <div class="flex items-center justify-between gap-4 py-2 border-b border-[var(--xps-border)]">
+          <p class="font-bold">FedNow &amp; RTP</p>
+          <span class="font-mono text-xs font-semibold text-mint-500">Instant (24/7/365)</span>
+        </div>
+        <div class="flex items-center justify-between gap-4 py-2 border-b border-[var(--xps-border)]">
+          <p class="font-bold">ACH Transfer</p>
+          <span class="font-mono text-xs font-semibold xps-muted">1–3 business days</span>
+        </div>
+        <div class="flex items-center justify-between gap-4 pt-1">
+          <p class="font-bold">Domestic Wire</p>
+          <span class="font-mono text-xs font-semibold xps-muted">Same business day</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 2: Confirm Bank Transfer Deposit -->
+    <section class="rounded-3xl xps-surface border p-5 sm:p-6">
+      <form action="/account/fund-account" method="POST" class="space-y-4">
+        <input type="hidden" name="depositType" value="bank" />
+        <div>
+          <h2 class="text-sm font-mono uppercase tracking-wider xps-muted">Confirm Bank Deposit</h2>
+          <p class="text-xs xps-muted mt-1">After sending your transfer, submit the reference below so we can verify and credit your account.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="xps-field">
+            <label for="bank-amount" class="block text-sm font-semibold mb-1">Amount (USD) <span class="text-rose-400">*</span></label>
+            <input id="bank-amount" name="amount" type="number" min="50" step="0.01" required placeholder="Minimum $50.00" class="xps-input font-mono" data-error="bank-amt-err" />
+            <p id="bank-amt-err" class="xps-error-msg">Minimum deposit is $50.00.</p>
+          </div>
+
+          <div class="xps-field">
+            <label for="bank-method" class="block text-sm font-semibold mb-1">Transfer Method <span class="text-rose-400">*</span></label>
+            <select id="bank-method" name="method" required class="xps-input">
+              <% transferMethods.forEach(function(m) { %>
+                <option value="<%= m %>"><%= m %></option>
+              <% }); %>
+            </select>
+          </div>
+        </div>
+
+        <div class="xps-field">
+          <label for="bank-sender" class="block text-sm font-semibold mb-1">Sender Account Holder Name</label>
+          <input id="bank-sender" name="senderName" type="text" placeholder="Name on the sending bank account" value="<%= currentUser ? currentUser.fullName : '' %>" class="xps-input" />
+        </div>
+
+        <div class="xps-field">
+          <label for="bank-ref" class="block text-sm font-semibold mb-1">Transfer Reference / Confirmation ID <span class="text-rose-400">*</span></label>
+          <input id="bank-ref" name="hash" type="text" required minlength="6" placeholder="Enter your bank transfer reference or receipt ID" class="xps-input font-mono" data-error="bank-ref-err" />
+          <p id="bank-ref-err" class="xps-error-msg">Enter a valid transfer reference (min 6 characters).</p>
+        </div>
+
+        <button type="submit" data-loading-text="Submitting Bank Deposit..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base xps-btn-scale">
+          Submit Bank Deposit Request
+        </button>
+      </form>
+    </section>
+  </div>
+
+  <!-- CRYPTOCURRENCY PANEL -->
+  <div id="panel-crypto" role="tabpanel" aria-labelledby="tab-btn-crypto" class="rounded-3xl xps-surface border p-5 sm:p-6 space-y-6 <%= currentTab === 'crypto' ? '' : 'hidden' %>">
     <div>
       <h2 class="text-sm font-mono uppercase tracking-wider xps-muted mb-3">1. Choose Payment Network &amp; Copy Address</h2>
-      <div id="copied-text" class="text-xs font-semibold text-mint-500 mb-3 min-h-[1rem]" role="status"></div>
+      <div id="copied-text" class="text-xs font-semibold text-mint-500 mb-3 min-h-[1rem]" role="status" aria-live="polite"></div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <% [
-          { name: 'Bitcoin (BTC)', addr: 'bc1qsv4m57ldyxu3nfnn57v7y0utmp5wplu3vpy8m8', tag: 'BTC Network' },
-          { name: 'USDT (TRC-20)', addr: 'TUQH6g13gFKPTj9rzyGUDPQpp47GQPCGvW', tag: 'TRON Network' },
-          { name: 'USDT (ERC-20)', addr: '0xd94D0A4aE4F29bf408c48d8217fB53cb68a11Db9', tag: 'Ethereum Network' },
-          { name: 'Ethereum (ETH)', addr: '0xd94D0A4aE4F29bf408c48d8217fB53cb68a11Db9', tag: 'Mainnet ETH' }
-        ].forEach(function(w) { %>
+        <% wallets.forEach(function(w) { %>
           <button
             type="button"
             onclick="selectDepositMethod('<%= w.name %>', '<%= w.addr %>', this)"
@@ -35,6 +305,7 @@
     </div>
 
     <form action="/account/fund-account" method="POST" class="space-y-4 pt-4 border-t border-[var(--xps-border)]">
+      <input type="hidden" name="depositType" value="crypto" />
       <h2 class="text-sm font-mono uppercase tracking-wider xps-muted">2. Submit Deposit Confirmation</h2>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -70,6 +341,142 @@
 </div>
 
 <script>
+  const XPS_BANK_DETAILS = <%- JSON.stringify(bank) %>;
+
+  function switchDepositTab(tab) {
+    const isCrypto = tab === "crypto";
+    const bankPanel = document.getElementById("panel-bank");
+    const cryptoPanel = document.getElementById("panel-crypto");
+    const bankBtn = document.getElementById("tab-btn-bank");
+    const cryptoBtn = document.getElementById("tab-btn-crypto");
+    const title = document.getElementById("deposit-page-title");
+    const subtitle = document.getElementById("deposit-page-subtitle");
+
+    bankPanel.classList.toggle("hidden", isCrypto);
+    cryptoPanel.classList.toggle("hidden", !isCrypto);
+
+    bankBtn.setAttribute("aria-selected", String(!isCrypto));
+    cryptoBtn.setAttribute("aria-selected", String(isCrypto));
+
+    const activeClasses = ["border-mint-500", "bg-mint-500/10", "text-mint-500"];
+    const inactiveClasses = ["border-[var(--xps-border)]", "xps-surface-2", "xps-muted"];
+
+    if (isCrypto) {
+      bankBtn.classList.remove(...activeClasses);
+      bankBtn.classList.add(...inactiveClasses);
+      cryptoBtn.classList.remove(...inactiveClasses);
+      cryptoBtn.classList.add(...activeClasses);
+      title.textContent = "Fund your account with crypto";
+      subtitle.textContent = "Select a crypto deposit network below, copy the wallet address, and submit your transaction reference.";
+    } else {
+      cryptoBtn.classList.remove(...activeClasses);
+      cryptoBtn.classList.add(...inactiveClasses);
+      bankBtn.classList.remove(...inactiveClasses);
+      bankBtn.classList.add(...activeClasses);
+      title.textContent = "Add money via bank transfer";
+      subtitle.textContent = "Make a transfer to your account details below";
+    }
+
+    if (window.history && window.history.replaceState) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", isCrypto ? "crypto" : "bank");
+      window.history.replaceState({}, "", url.toString());
+    }
+  }
+
+  function switchBankInfoTab(tab) {
+    ["methods", "fees", "timelines"].forEach(function (name) {
+      const btn = document.getElementById("info-tab-" + name);
+      const panel = document.getElementById("info-panel-" + name);
+      const active = name === tab;
+      if (panel) panel.classList.toggle("hidden", !active);
+      if (btn) {
+        btn.setAttribute("aria-selected", String(active));
+        btn.classList.toggle("border-[var(--xps-text)]", active);
+        btn.classList.toggle("bg-[var(--xps-surface-2)]", active);
+        btn.classList.toggle("border-[var(--xps-border)]", !active);
+        btn.classList.toggle("xps-muted", !active);
+      }
+    });
+  }
+
+  function fallbackCopyText(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+    } catch (_) {}
+    document.body.removeChild(ta);
+  }
+
+  function writeToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).catch(function () {
+        fallbackCopyText(text);
+      });
+    }
+    fallbackCopyText(text);
+    return Promise.resolve();
+  }
+
+  function copyBankField(btn) {
+    const label = btn.getAttribute("data-copy-label") || "Value";
+    const value = btn.getAttribute("data-copy-value") || "";
+    const status = document.getElementById("bank-copy-status");
+    const copyIcon = btn.querySelector(".copy-icon");
+    const checkIcon = btn.querySelector(".check-icon");
+
+    writeToClipboard(value).then(function () {
+      if (copyIcon) copyIcon.classList.add("hidden");
+      if (checkIcon) checkIcon.classList.remove("hidden");
+      btn.classList.add("border-mint-500");
+      if (status) status.textContent = label + " copied to clipboard.";
+      setTimeout(function () {
+        if (copyIcon) copyIcon.classList.remove("hidden");
+        if (checkIcon) checkIcon.classList.add("hidden");
+        btn.classList.remove("border-mint-500");
+      }, 1800);
+    });
+  }
+
+  function shareBankDetails() {
+    const status = document.getElementById("bank-copy-status");
+    const formatted = [
+      "XPSBank — Bank Transfer Details",
+      "Account holder: " + XPS_BANK_DETAILS.accountHolder,
+      "Account number: " + XPS_BANK_DETAILS.accountNumber,
+      "Account type: " + XPS_BANK_DETAILS.accountType,
+      "ACH routing: " + XPS_BANK_DETAILS.achRouting,
+      "Bank name: " + XPS_BANK_DETAILS.bankName,
+      "Bank address: " + XPS_BANK_DETAILS.bankAddress,
+      "Wire routing: " + XPS_BANK_DETAILS.wireRouting,
+    ].join("\n");
+
+    if (navigator.share) {
+      navigator
+        .share({
+          title: "XPSBank — Bank Transfer Details",
+          text: formatted,
+        })
+        .catch(function (err) {
+          if (err && err.name === "AbortError") return;
+          writeToClipboard(formatted).then(function () {
+            if (status) status.textContent = "Bank transfer details copied to clipboard for sharing.";
+          });
+        });
+      return;
+    }
+
+    writeToClipboard(formatted).then(function () {
+      if (status) status.textContent = "Bank transfer details copied to clipboard for sharing.";
+    });
+  }
+
   function selectDepositMethod(name, addr, btn) {
     document.getElementById("method").value = name;
     document.getElementById("address").value = addr;
@@ -77,9 +484,7 @@
       el.classList.remove("border-mint-500", "ring-2", "ring-mint-500/30");
     });
     btn.classList.add("border-mint-500", "ring-2", "ring-mint-500/30");
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(addr).catch(function () {});
-    }
+    writeToClipboard(addr);
     document.getElementById("copied-text").textContent = "Selected " + name + " & copied wallet address to clipboard.";
   }
 </script>

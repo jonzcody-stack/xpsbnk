@@ -6,15 +6,22 @@ const SUPPORT_EMAIL = process.env.ADMIN_EMAIL || "support@xpsbank.com";
 const DEFAULT_FROM = process.env.RESEND_FROM_EMAIL || `${BRAND_NAME} <onboarding@resend.dev>`;
 
 let resendClient = null;
+let cachedResendKey = null;
 function getResendClient() {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || apiKey.trim() === "") {
+  const apiKey = process.env.RESEND_API_KEY ? process.env.RESEND_API_KEY.trim() : "";
+  if (!apiKey) {
     return null;
   }
-  if (!resendClient) {
-    resendClient = new Resend(apiKey.trim());
+  if (!resendClient || cachedResendKey !== apiKey) {
+    resendClient = new Resend(apiKey);
+    cachedResendKey = apiKey;
   }
   return resendClient;
+}
+
+function getFromEmail() {
+  const configured = process.env.RESEND_FROM_EMAIL ? process.env.RESEND_FROM_EMAIL.trim() : "";
+  return configured || DEFAULT_FROM;
 }
 
 function escapeHtml(value) {
@@ -163,9 +170,10 @@ async function sendEmail({ to, subject, html, text = "" }) {
   }
 
   try {
+    const fromEmail = getFromEmail();
     const result = await Promise.race([
       client.emails.send({
-        from: DEFAULT_FROM,
+        from: fromEmail,
         to: recipients,
         subject,
         html,
@@ -179,8 +187,11 @@ async function sendEmail({ to, subject, html, text = "" }) {
     if (result && result.error) {
       const msg = result.error.message || "Resend delivery failed";
       const match = msg.match(/your own email address \(([^)]+)\)/i);
-      if (result.error.statusCode === 403 && result.error.name === "validation_error") {
-        console.warn(`[XPSBank Email Notice] Resend testing mode only permits sending to ${match ? match[1] : "your Resend account email"}. Verify a domain at resend.com/domains to email "${recipients.join(", ")}".`);
+      const isTestingMode =
+        result.error.statusCode === 403 &&
+        (result.error.name === "validation_error" || /verify a domain|only send testing emails/i.test(msg));
+      if (isTestingMode) {
+        console.warn(`[XPSBank Email Notice] Resend testing mode (from: ${fromEmail}) only permits sending to ${match ? match[1] : "your Resend account email"}. Verify a domain at resend.com/domains and set RESEND_FROM_EMAIL on Render to email "${recipients.join(", ")}".`);
         return {
           ok: false,
           unverifiedDomain: true,
@@ -188,8 +199,8 @@ async function sendEmail({ to, subject, html, text = "" }) {
           error: msg,
         };
       }
-      console.error("[XPSBank Email Error]", result.error);
-      return { ok: false, error: msg };
+      console.error(`[XPSBank Email Error] status=${result.error.statusCode || "n/a"} name=${result.error.name || "error"} from=${fromEmail}: ${msg}`);
+      return { ok: false, statusCode: result.error.statusCode || null, error: msg };
     }
     return { ok: true, id: result?.data?.id || null };
   } catch (err) {

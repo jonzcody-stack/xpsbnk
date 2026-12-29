@@ -6,6 +6,7 @@ const {
   registrationMessage,
   adminRegistrationMessage,
   verificationMessage,
+  getBaseUrl,
   SUPPORT_EMAIL,
 } = require("../utils/email");
 const {
@@ -230,7 +231,23 @@ exports.ResendVerificationEmail = async (req, res) => {
     if (result.ok) {
       req.flash("success", `Verification link sent to ${user.email}.`);
     } else {
-      req.flash("warning", "Email service is currently unavailable. Please try again later.");
+      const verifyUrl = `${getBaseUrl(req)}/verify-email/?token=${encodeURIComponent(token)}`;
+      if (result.unverifiedDomain) {
+        console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
+        req.flash(
+          "warning",
+          `Resend is currently in testing mode (only sends to ${result.allowedTestEmail || "your Resend account email"}). Verify a sending domain at resend.com/domains and set RESEND_FROM_EMAIL on Render to email ${user.email}.`
+        );
+      } else if (result.fallback) {
+        console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
+        req.flash(
+          "warning",
+          "Email service is not configured yet (missing RESEND_API_KEY). Please add your Resend API key in Render environment variables."
+        );
+      } else {
+        console.error(`[XPSBank Resend Verification Failed for ${user.email}]: ${result.error || "Unknown error"}`);
+        req.flash("warning", "Email service is currently unavailable. Please try again later.");
+      }
     }
     return res.redirect("/account/profile");
   } catch (err) {
