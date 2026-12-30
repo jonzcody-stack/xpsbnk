@@ -201,19 +201,36 @@ const ADMIN2 = {
 };
 
 const adminBro = new AdminBro(AdminBroOptions);
-const adminRouter = AdminBroExpressjs.buildAuthenticatedRouter(adminBro, {
-  authenticate: async (email, password) => {
-    if (email === ADMIN.email && password === ADMIN.password) {
-      return ADMIN;
-    }
-    if (email === ADMIN2.email && password === ADMIN2.password) {
-      return ADMIN2;
-    }
-    return false;
+const adminRouter = AdminBroExpressjs.buildAuthenticatedRouter(
+  adminBro,
+  {
+    authenticate: async (email, password) => {
+      if (email === ADMIN.email && password === ADMIN.password) {
+        return ADMIN;
+      }
+      if (email === ADMIN2.email && password === ADMIN2.password) {
+        return ADMIN2;
+      }
+      return false;
+    },
+    cookieName: "admin-bro",
+    cookiePassword: process.env.ADMIN_COOKIE_SECRET || "xpsbank_admin_session_key_2026",
   },
-  cookieName: "admin-bro",
-  cookiePassword: process.env.ADMIN_COOKIE_SECRET || "xpsbank_admin_session_key_2026",
-});
+  null,
+  {
+    store: new MongoStore({
+      mongooseConnection: mongoose.connection,
+      collection: "admin_sessions",
+      touchAfter: 24 * 3600,
+    }),
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      maxAge: 24 * 60 * 60 * 1000, // 24 hours
+    },
+  }
+);
 
 app.set("trust proxy", 1);
 
