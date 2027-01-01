@@ -13,6 +13,8 @@ const {
   RenderAccountHistoryView,
   RenderProfileUpdateView,
   RenderAccountManagerView,
+  MarkNotificationReadLogic,
+  MarkAllNotificationsReadLogic,
 } = require("../controllers/Account");
 
 const handleAvatarUpload = (redirectTo) => (req, res, next) => {
@@ -62,6 +64,9 @@ router.post(
 
 router.post("/account/profile/change-password", isLoggedIn, UpdatePasswordLogic);
 router.post("/account/profile/change-pin", isLoggedIn, UpdatePinLogic);
+
+router.post("/account/notifications/read-all", isLoggedIn, MarkAllNotificationsReadLogic);
+router.post("/account/notifications/:notifId/read", isLoggedIn, MarkNotificationReadLogic);
 
 router.get("/account/account-manager", isLoggedIn, RenderAccountManagerView);
 

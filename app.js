@@ -151,6 +151,12 @@ const AdminBroOptions = {
               { value: "declined", label: "Declined" },
             ],
           },
+          "notifications.status": {
+            availableValues: [
+              { value: "pending", label: "Unread (pending)" },
+              { value: "read", label: "Read" },
+            ],
+          },
           pin: { type: "string" },
           otpCode: {
             label: "Generated OTP Code (6-Digit)",

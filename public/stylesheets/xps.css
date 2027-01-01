@@ -282,17 +282,27 @@ details.xps-faq[open] .xps-faq-icon {
   transform: rotate(45deg);
 }
 
-/* Custom Language Popover */
-.xps-lang-popover {
+/* Custom Language & Notifications Popovers */
+.xps-lang-popover,
+.xps-notif-popover {
   margin: 0;
   border: 1px solid var(--xps-border);
   background-color: var(--xps-surface);
   color: var(--xps-text);
   border-radius: 1rem;
-  padding: 0.5rem;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+
+.xps-lang-popover {
+  padding: 0.5rem;
   min-width: 15.5rem;
   max-width: 19rem;
+}
+
+.xps-notif-popover {
+  padding: 0;
+  width: min(22rem, calc(100vw - 1.5rem));
+  overflow: hidden;
 }
 
 /* Hide Google Translate default top banner, tooltips & injected chrome */
@@ -325,7 +335,8 @@ body {
 }
 
 @supports (position-area: block-end) {
-  .xps-lang-popover[popover] {
+  .xps-lang-popover[popover],
+  .xps-notif-popover[popover] {
     inset: auto;
     margin: 0;
     margin-block-start: 0.5rem;

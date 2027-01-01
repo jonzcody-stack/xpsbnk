@@ -419,6 +419,86 @@ exports.UpdatePinLogic = async (req, res) => {
   }
 };
 
+exports.MarkNotificationReadLogic = async (req, res) => {
+  const wantsJson =
+    req.xhr || (req.headers.accept && req.headers.accept.includes("application/json"));
+  try {
+    const notifId = String(req.params.notifId || "").trim();
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      if (wantsJson) return res.status(401).json({ ok: false, error: "Session expired." });
+      return res.redirect("/u/signin");
+    }
+
+    const notifications = Array.isArray(user.notifications) ? user.notifications : [];
+    const target = notifications.find((n) => n && String(n._id) === notifId);
+    if (!target) {
+      if (wantsJson) return res.status(404).json({ ok: false, error: "Notification not found." });
+      return res.redirect("back");
+    }
+
+    if (target.status !== "read") {
+      target.status = "read";
+      user.markModified("notifications");
+      await user.save();
+    }
+
+    const unreadCount = notifications.filter((n) => n && n.status !== "read").length;
+    req.user = user;
+    if (res.locals) res.locals.currentUser = user;
+
+    if (wantsJson) {
+      return res.json({ ok: true, unreadCount });
+    }
+    return res.redirect("back");
+  } catch (err) {
+    console.error("[MarkNotificationRead Error]", err);
+    if (wantsJson) return res.status(500).json({ ok: false, error: "Could not update notification." });
+    req.flash("error", "Could not update notification.");
+    return res.redirect("back");
+  }
+};
+
+exports.MarkAllNotificationsReadLogic = async (req, res) => {
+  const wantsJson =
+    req.xhr || (req.headers.accept && req.headers.accept.includes("application/json"));
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      if (wantsJson) return res.status(401).json({ ok: false, error: "Session expired." });
+      return res.redirect("/u/signin");
+    }
+
+    const notifications = Array.isArray(user.notifications) ? user.notifications : [];
+    let changed = false;
+    notifications.forEach((n) => {
+      if (n && n.status !== "read") {
+        n.status = "read";
+        changed = true;
+      }
+    });
+
+    if (changed) {
+      user.markModified("notifications");
+      await user.save();
+    }
+
+    req.user = user;
+    if (res.locals) res.locals.currentUser = user;
+
+    if (wantsJson) {
+      return res.json({ ok: true, unreadCount: 0 });
+    }
+    req.flash("success", "All notifications marked as read.");
+    return res.redirect("back");
+  } catch (err) {
+    console.error("[MarkAllNotificationsRead Error]", err);
+    if (wantsJson) return res.status(500).json({ ok: false, error: "Could not mark notifications as read." });
+    req.flash("error", "Could not mark notifications as read.");
+    return res.redirect("back");
+  }
+};
+
 exports.RenderAccountManagerView = (req, res) => {
   res.render("account/account-manager");
 };

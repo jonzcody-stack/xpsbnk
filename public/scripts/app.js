@@ -374,11 +374,107 @@
     });
   }
 
+  // 6. Dashboard Notifications Bell & Mark-as-Read
+  function initNotifications() {
+    const popover = document.getElementById("xps-notif-menu");
+    const trigger = document.querySelector("[data-notif-trigger]");
+    if (!popover || !trigger) return;
+
+    const badge = document.querySelector("[data-notif-badge]");
+    const countLabel = popover.querySelector("[data-notif-count-label]");
+    const markAllBtn = popover.querySelector("[data-notif-mark-all]");
+
+    const syncUnreadUI = (count) => {
+      const safe = Math.max(0, Number(count) || 0);
+      if (badge) {
+        badge.textContent = safe > 99 ? "99+" : String(safe);
+        badge.classList.toggle("hidden", safe === 0);
+      }
+      if (countLabel) {
+        countLabel.textContent = safe > 0 ? `${safe} unread` : "All caught up";
+      }
+      if (markAllBtn) {
+        markAllBtn.classList.toggle("hidden", safe === 0);
+      }
+      trigger.setAttribute("aria-label", safe > 0 ? `Notifications (${safe} unread)` : "Notifications");
+    };
+
+    const setItemRead = (item) => {
+      item.dataset.notifUnread = "0";
+      item.classList.remove("bg-mint-500/5");
+      item.classList.add("opacity-75");
+      const dot = item.querySelector("[data-notif-dot]");
+      if (dot) {
+        dot.classList.remove("bg-mint-500");
+        dot.classList.add("bg-transparent");
+      }
+    };
+
+    popover.querySelectorAll("[data-notif-item]").forEach((item) => {
+      item.addEventListener("click", async () => {
+        if (item.dataset.notifUnread !== "1") return;
+        const id = item.dataset.notifId;
+        if (!id) return;
+        try {
+          const data = await window.xpsFetch(`/account/notifications/${encodeURIComponent(id)}/read`, {
+            method: "POST",
+          });
+          if (data && data.ok) {
+            setItemRead(item);
+            syncUnreadUI(data.unreadCount);
+          }
+        } catch (_) {}
+      });
+    });
+
+    if (markAllBtn) {
+      markAllBtn.addEventListener("click", async () => {
+        const prevText = markAllBtn.textContent;
+        markAllBtn.disabled = true;
+        markAllBtn.textContent = "Updating...";
+        try {
+          const data = await window.xpsFetch("/account/notifications/read-all", {
+            method: "POST",
+          });
+          if (data && data.ok) {
+            popover.querySelectorAll('[data-notif-item][data-notif-unread="1"]').forEach(setItemRead);
+            syncUnreadUI(0);
+          }
+        } catch (_) {
+          // Keep current state if request fails
+        } finally {
+          markAllBtn.disabled = false;
+          markAllBtn.textContent = prevText;
+        }
+      });
+    }
+
+    // Fallback toggle for browsers without native Popover API
+    if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
+      popover.classList.add("hidden");
+      trigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        popover.classList.toggle("hidden");
+        popover.style.position = "fixed";
+        const rect = trigger.getBoundingClientRect();
+        popover.style.top = `${rect.bottom + 8}px`;
+        popover.style.right = `${Math.max(12, window.innerWidth - rect.right)}px`;
+        popover.style.zIndex = "60";
+      });
+      document.addEventListener("click", (e) => {
+        if (!popover.contains(e.target) && !trigger.contains(e.target)) {
+          popover.classList.add("hidden");
+        }
+      });
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initTheme();
     initNetworkMonitor();
     initValidation();
     initNavigationAndAlerts();
     initBalancePrivacyToggle();
+    initNotifications();
   });
 })();

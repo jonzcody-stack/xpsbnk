@@ -104,8 +104,90 @@
         </div>
       </div>
 
+      <%
+        const headerNotifications = Array.isArray(currentUser.notifications)
+          ? [...currentUser.notifications].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
+          : [];
+        const unreadNotifCount = headerNotifications.filter((n) => n && n.status !== 'read').length;
+      %>
+
       <div class="flex items-center gap-2.5">
         <%- include('./language-switcher', { idSuffix: 'dash' }) %>
+
+        <!-- Notifications Bell & Popover -->
+        <div class="relative inline-block">
+          <button
+            type="button"
+            data-notif-trigger
+            popovertarget="xps-notif-menu"
+            class="relative p-2 rounded-full border border-[var(--xps-border)] xps-surface-2 hover:border-mint-500/60 transition"
+            aria-label="Notifications<%= unreadNotifCount > 0 ? ' (' + unreadNotifCount + ' unread)' : '' %>"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+            </svg>
+            <span
+              data-notif-badge
+              class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center leading-none notranslate <%= unreadNotifCount > 0 ? '' : 'hidden' %>"
+            ><%= unreadNotifCount > 99 ? '99+' : unreadNotifCount %></span>
+          </button>
+
+          <div id="xps-notif-menu" popover="auto" class="xps-notif-popover">
+            <div class="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-[var(--xps-border)]">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider">Notifications</span>
+                <span data-notif-count-label class="text-[11px] font-mono xps-muted">
+                  <%= unreadNotifCount > 0 ? unreadNotifCount + ' unread' : 'All caught up' %>
+                </span>
+              </div>
+              <button
+                type="button"
+                data-notif-mark-all
+                class="text-[11px] font-semibold text-mint-500 hover:underline <%= unreadNotifCount > 0 ? '' : 'hidden' %>"
+              >
+                Mark all read
+              </button>
+            </div>
+
+            <div class="max-h-80 overflow-y-auto divide-y divide-[var(--xps-border)]">
+              <% if (headerNotifications.length === 0) { %>
+                <div class="px-4 py-8 text-center text-xs xps-muted">
+                  No notifications yet.
+                </div>
+              <% } else { %>
+                <% headerNotifications.slice(0, 30).forEach(function(n) {
+                  const isUnread = n.status !== 'read';
+                  const ndt = n.date ? new Date(n.date) : null;
+                  const dateLabel = ndt && !Number.isNaN(ndt.getTime())
+                    ? ndt.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) + ' • ' + ndt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+                    : '';
+                %>
+                  <button
+                    type="button"
+                    data-notif-item
+                    data-notif-id="<%= n._id %>"
+                    data-notif-unread="<%= isUnread ? '1' : '0' %>"
+                    class="w-full text-left px-3 py-2.5 flex items-start gap-2.5 hover:bg-[var(--xps-surface-2)] transition <%= isUnread ? 'bg-mint-500/5' : 'opacity-75' %>"
+                  >
+                    <span
+                      data-notif-dot
+                      class="mt-1.5 w-2 h-2 rounded-full shrink-0 <%= isUnread ? 'bg-mint-500' : 'bg-transparent' %>"
+                    ></span>
+                    <div class="min-w-0 flex-1">
+                      <p class="text-xs font-bold leading-snug"><%= n.title || 'XPSBank Notification' %></p>
+                      <% if (n.description) { %>
+                        <p class="text-[11px] xps-muted mt-0.5 leading-snug break-words"><%= n.description %></p>
+                      <% } %>
+                      <% if (dateLabel) { %>
+                        <p class="text-[10px] font-mono xps-muted mt-1 notranslate"><%= dateLabel %></p>
+                      <% } %>
+                    </div>
+                  </button>
+                <% }); %>
+              <% } %>
+            </div>
+          </div>
+        </div>
 
         <button type="button" data-theme-toggle class="p-2 rounded-full border border-[var(--xps-border)] xps-surface-2 hover:border-mint-500/60 transition" aria-label="Toggle color theme">
           <svg data-icon-sun class="w-4 h-4 hidden text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>

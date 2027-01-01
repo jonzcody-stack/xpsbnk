@@ -18,6 +18,7 @@ const STATUS_STYLES = {
   processing: { bg: '#FEF3C7', color: '#92400E', border: '#F59E0B', label: 'PENDING' },
   failed: { bg: '#FEE2E2', color: '#991B1B', border: '#EF4444', label: 'FAILED' },
   declined: { bg: '#FEE2E2', color: '#991B1B', border: '#EF4444', label: 'DECLINED' },
+  unread: { bg: '#DBEAFE', color: '#1E40AF', border: '#3B82F6', label: 'UNREAD' },
   read: { bg: '#E2E8F0', color: '#334155', border: '#94A3B8', label: 'READ' },
 };
 
@@ -76,7 +77,7 @@ function getNormalizedStatus(item, path) {
     return 'pending';
   }
   if (path === 'notifications') {
-    return raw === 'read' ? 'read' : 'pending';
+    return raw === 'read' ? 'read' : 'unread';
   }
   if (['approved', 'completed', 'verified', 'successful'].includes(raw)) return 'approved';
   if (['declined', 'failed'].includes(raw)) return 'declined';
@@ -178,18 +179,20 @@ const CollapsibleArray = (props) => {
 
   const summaryStats = useMemo(() => {
     let pending = 0;
+    let unread = 0;
     let positive = 0;
     let negative = 0;
     let total = 0;
     items.forEach((item) => {
       const status = getNormalizedStatus(item, path);
       if (status === 'pending') pending++;
+      else if (status === 'unread') unread++;
       else if (status === 'approved' || status === 'successful') positive++;
       else if (status === 'declined' || status === 'failed') negative++;
       const num = Number(item && item.amount);
       if (Number.isFinite(num)) total += num;
     });
-    return { pending, positive, negative, total };
+    return { pending, unread, positive, negative, total };
   }, [items, path]);
 
   const toggleItem = useCallback((idx) => {
@@ -316,6 +319,11 @@ const CollapsibleArray = (props) => {
             {summaryStats.pending > 0 && (
               <span style={pillStyle('#FEF3C7', '#92400E', '#F59E0B')}>
                 {summaryStats.pending} pending
+              </span>
+            )}
+            {summaryStats.unread > 0 && (
+              <span style={pillStyle('#DBEAFE', '#1E40AF', '#3B82F6')}>
+                {summaryStats.unread} unread
               </span>
             )}
             {summaryStats.positive > 0 && path !== 'notifications' && (
