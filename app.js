@@ -490,7 +490,8 @@ function connectMongo() {
       useUnifiedTopology: true,
       useCreateIndex: true,
       useFindAndModify: false,
-      serverSelectionTimeoutMS: 15000,
+      serverSelectionTimeoutMS: 30000,
+      family: 4,
     })
     .catch((err) => {
       console.error("> Initial MongoDB connection failed:", err.message);
