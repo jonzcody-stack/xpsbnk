@@ -235,38 +235,32 @@ exports.ResendVerificationEmail = async (req, res) => {
       req.flash("success", `Verification link sent to ${user.email}.`);
     } else {
       const verifyUrl = `${getBaseUrl(req)}/verify-email/?token=${encodeURIComponent(token)}`;
-      if (result.reason === "smtp_key_instead_of_api_key") {
+      if (result.accountInactive) {
         console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
         req.flash(
           "warning",
-          "Brevo is misconfigured: BREVO_API_KEY must be a v3 API key (xkeysib-...), not an SMTP key (xsmtpsib-...)."
-        );
-      } else if (result.ipBlocked) {
-        console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
-        req.flash(
-          "warning",
-          "Brevo blocked the request due to Authorised IPs restriction. Disable IP restriction in Brevo Security settings and retry."
+          "Mailjet account sending is not yet activated. Complete sender/account verification or contact Mailjet support."
         );
       } else if (result.unverifiedSender) {
         console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
         req.flash(
           "warning",
-          `Sender email (${result.senderEmail || "your configured sender"}) is not yet verified in Brevo. Verify it in your Brevo dashboard under Senders & IP, then try again.`
+          `Sender email (${result.senderEmail || "your configured sender"}) is not yet verified in Mailjet. Verify it in your Mailjet dashboard, then try again.`
         );
       } else if (result.authError) {
         console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
         req.flash(
           "warning",
-          "Brevo rejected the API key (HTTP 401). Please verify BREVO_API_KEY and Authorised IPs in your Brevo dashboard."
+          "Mailjet rejected the API credentials (HTTP 401). Please verify MAILJET_API_KEY and MAILJET_SECRET_KEY in Render environment variables."
         );
       } else if (result.fallback) {
         console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
         req.flash(
           "warning",
-          "Email service is not configured yet. Add BREVO_API_KEY and BREVO_SENDER_EMAIL in Render environment variables."
+          "Email service is not configured yet. Add MAILJET_API_KEY, MAILJET_SECRET_KEY, and MAILJET_SENDER_EMAIL in Render environment variables."
         );
       } else {
-        console.error(`[XPSBank Resend Verification Failed for ${user.email}]: ${result.error || "Unknown error"}`);
+        console.error(`[XPSBank Verification Email Failed for ${user.email}]: ${result.error || "Unknown error"}`);
         req.flash("warning", "Email service is currently unavailable. Please try again later.");
       }
     }

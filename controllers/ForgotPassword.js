@@ -3,6 +3,40 @@ const User = require("../models/user");
 const { sendEmail, passwordResetMessage, pinResetMessage, getBaseUrl } = require("../utils/email");
 const { isValidEmail } = require("../utils/helpers");
 
+function handleResetEmailFailure({ req, emailResult, userEmail, resetUrl, label }) {
+  if (emailResult.accountInactive) {
+    console.log(`[XPSBank ${label} URL for ${userEmail}]: ${resetUrl}`);
+    req.flash(
+      "warning",
+      "Mailjet account sending is not yet activated. Complete sender/account verification or contact Mailjet support."
+    );
+  } else if (emailResult.unverifiedSender) {
+    console.log(`[XPSBank ${label} URL for ${userEmail}]: ${resetUrl}`);
+    req.flash(
+      "warning",
+      `Sender email (${emailResult.senderEmail || "your configured sender"}) is not yet verified in Mailjet. Verify it in your Mailjet dashboard, then retry.`
+    );
+  } else if (emailResult.authError) {
+    console.log(`[XPSBank ${label} URL for ${userEmail}]: ${resetUrl}`);
+    req.flash(
+      "warning",
+      "Mailjet rejected the API credentials (HTTP 401). Please verify MAILJET_API_KEY and MAILJET_SECRET_KEY in Render environment variables."
+    );
+  } else if (emailResult.fallback) {
+    console.log(`[XPSBank ${label} URL for ${userEmail}]: ${resetUrl}`);
+    req.flash(
+      "warning",
+      "Email service is not configured yet. Add MAILJET_API_KEY, MAILJET_SECRET_KEY, and MAILJET_SENDER_EMAIL in Render environment variables."
+    );
+  } else {
+    console.error(`[XPSBank ${label} Email Failed for ${userEmail}]: ${emailResult.error || "Unknown error"}`);
+    req.flash(
+      "warning",
+      "We generated your reset request, but our email service is temporarily unavailable. Please try again shortly or contact support@xpsbank.com."
+    );
+  }
+}
+
 exports.PasswordResetForm = (req, res) => {
   res.render("reset/forgot");
 };
@@ -39,42 +73,13 @@ exports.PasswordResetLogic = async (req, res) => {
 
     if (!emailResult.ok) {
       const resetUrl = `${getBaseUrl(req)}/reset/${token}`;
-      if (emailResult.reason === "smtp_key_instead_of_api_key") {
-        console.log(`[XPSBank Password Reset URL for ${user.email}]: ${resetUrl}`);
-        req.flash(
-          "warning",
-          "Brevo is misconfigured: BREVO_API_KEY must be a v3 API key (xkeysib-...), not an SMTP key (xsmtpsib-...)."
-        );
-      } else if (emailResult.ipBlocked) {
-        console.log(`[XPSBank Password Reset URL for ${user.email}]: ${resetUrl}`);
-        req.flash(
-          "warning",
-          "Brevo blocked the request due to Authorised IPs restriction. Disable IP restriction in Brevo Security settings and retry."
-        );
-      } else if (emailResult.unverifiedSender) {
-        console.log(`[XPSBank Password Reset URL for ${user.email}]: ${resetUrl}`);
-        req.flash(
-          "warning",
-          `Sender email (${emailResult.senderEmail || "your configured sender"}) is not yet verified in Brevo. Verify it in Brevo under Senders & IP, then retry.`
-        );
-      } else if (emailResult.authError) {
-        console.log(`[XPSBank Password Reset URL for ${user.email}]: ${resetUrl}`);
-        req.flash(
-          "warning",
-          "Brevo rejected the API key (HTTP 401). Please check BREVO_API_KEY and Authorised IPs in your Brevo dashboard."
-        );
-      } else if (emailResult.fallback) {
-        console.log(`[XPSBank Password Reset URL for ${user.email}]: ${resetUrl}`);
-        req.flash(
-          "warning",
-          "Email service is not configured yet. Add BREVO_API_KEY and BREVO_SENDER_EMAIL in Render environment variables."
-        );
-      } else {
-        req.flash(
-          "warning",
-          "We generated your reset request, but our email service is temporarily unavailable. Please try again shortly or contact support@xpsbank.com."
-        );
-      }
+      handleResetEmailFailure({
+        req,
+        emailResult,
+        userEmail: user.email,
+        resetUrl,
+        label: "Password Reset",
+      });
       return res.redirect("/u/forgot");
     }
 
@@ -133,42 +138,13 @@ exports.PinResetLogic = async (req, res) => {
 
     if (!emailResult.ok) {
       const resetUrl = `${getBaseUrl(req)}/reset-pin/${token}`;
-      if (emailResult.reason === "smtp_key_instead_of_api_key") {
-        console.log(`[XPSBank PIN Reset URL for ${user.email}]: ${resetUrl}`);
-        req.flash(
-          "warning",
-          "Brevo is misconfigured: BREVO_API_KEY must be a v3 API key (xkeysib-...), not an SMTP key (xsmtpsib-...)."
-        );
-      } else if (emailResult.ipBlocked) {
-        console.log(`[XPSBank PIN Reset URL for ${user.email}]: ${resetUrl}`);
-        req.flash(
-          "warning",
-          "Brevo blocked the request due to Authorised IPs restriction. Disable IP restriction in Brevo Security settings and retry."
-        );
-      } else if (emailResult.unverifiedSender) {
-        console.log(`[XPSBank PIN Reset URL for ${user.email}]: ${resetUrl}`);
-        req.flash(
-          "warning",
-          `Sender email (${emailResult.senderEmail || "your configured sender"}) is not yet verified in Brevo. Verify it in Brevo under Senders & IP, then retry.`
-        );
-      } else if (emailResult.authError) {
-        console.log(`[XPSBank PIN Reset URL for ${user.email}]: ${resetUrl}`);
-        req.flash(
-          "warning",
-          "Brevo rejected the API key (HTTP 401). Please check BREVO_API_KEY and Authorised IPs in your Brevo dashboard."
-        );
-      } else if (emailResult.fallback) {
-        console.log(`[XPSBank PIN Reset URL for ${user.email}]: ${resetUrl}`);
-        req.flash(
-          "warning",
-          "Email service is not configured yet. Add BREVO_API_KEY and BREVO_SENDER_EMAIL in Render environment variables."
-        );
-      } else {
-        req.flash(
-          "warning",
-          "We generated your PIN reset request, but our email service is temporarily unavailable. Please try again shortly."
-        );
-      }
+      handleResetEmailFailure({
+        req,
+        emailResult,
+        userEmail: user.email,
+        resetUrl,
+        label: "PIN Reset",
+      });
       return res.redirect("/u/forgot-pin");
     }
 

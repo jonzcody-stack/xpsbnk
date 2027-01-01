@@ -19,13 +19,105 @@ function parseSender(raw, defaultName = BRAND_NAME) {
   return { name: defaultName, email: trimmed };
 }
 
-function getBrevoSender() {
-  const nameOverride = process.env.BREVO_SENDER_NAME ? process.env.BREVO_SENDER_NAME.trim() : BRAND_NAME;
-  const brevoRaw = process.env.BREVO_SENDER_EMAIL ? process.env.BREVO_SENDER_EMAIL.trim() : "";
-  if (brevoRaw) {
-    return parseSender(brevoRaw, nameOverride);
+function getMailjetSender() {
+  const nameOverride = process.env.MAILJET_SENDER_NAME ? process.env.MAILJET_SENDER_NAME.trim() : BRAND_NAME;
+  const mjRaw = process.env.MAILJET_SENDER_EMAIL ? process.env.MAILJET_SENDER_EMAIL.trim() : "";
+  if (mjRaw) {
+    return parseSender(mjRaw, nameOverride);
   }
   return null;
+}
+
+async function sendViaMailjet({ apiKey, secretKey, recipients, subject, html, text = "" }) {
+  if (!secretKey) {
+    console.warn(`[XPSBank Email Fallback] MAILJET_API_KEY is set, but MAILJET_SECRET_KEY is missing. Skipped sending "${subject}" to ${recipients.join(", ")}`);
+    return {
+      ok: false,
+      provider: "mailjet",
+      fallback: true,
+      reason: "missing_secret",
+      error: "MAILJET_SECRET_KEY not configured",
+    };
+  }
+
+  const sender = getMailjetSender();
+  if (!sender) {
+    console.warn(`[XPSBank Email Fallback] MAILJET_API_KEY is set, but MAILJET_SENDER_EMAIL is missing or invalid. Skipped sending "${subject}" to ${recipients.join(", ")}`);
+    return {
+      ok: false,
+      provider: "mailjet",
+      fallback: true,
+      reason: "missing_sender",
+      error: "MAILJET_SENDER_EMAIL not configured",
+    };
+  }
+
+  try {
+    const message = {
+      From: {
+        Email: sender.email,
+        Name: sender.name,
+      },
+      To: recipients.map((email) => ({ Email: email })),
+      Subject: subject,
+      HTMLPart: html,
+    };
+    if (text) message.TextPart = text;
+
+    const authHeader = "Basic " + Buffer.from(`${apiKey}:${secretKey}`).toString("base64");
+    const response = await postJsonHttps({
+      hostname: "api.mailjet.com",
+      path: "/v3.1/send",
+      headers: { Authorization: authHeader },
+      body: { Messages: [message] },
+      timeoutMs: 12000,
+    });
+
+    const firstMsg = response.body && Array.isArray(response.body.Messages) ? response.body.Messages[0] : null;
+    const isOkHttp = response.statusCode >= 200 && response.statusCode < 300;
+    const isMsgError = firstMsg && String(firstMsg.Status || "").toLowerCase() === "error";
+
+    if (isOkHttp && !isMsgError) {
+      const msgId = firstMsg && Array.isArray(firstMsg.To) && firstMsg.To[0] ? firstMsg.To[0].MessageID : null;
+      return { ok: true, provider: "mailjet", id: msgId ? String(msgId) : null };
+    }
+
+    const firstErr = firstMsg && Array.isArray(firstMsg.Errors) && firstMsg.Errors[0] ? firstMsg.Errors[0] : null;
+    const msg =
+      (firstErr && firstErr.ErrorMessage) ||
+      (response.body && (response.body.ErrorMessage || response.body.message || response.body.raw)) ||
+      `Mailjet API returned HTTP ${response.statusCode}`;
+    const errCode = (firstErr && firstErr.ErrorCode) || (response.body && response.body.StatusCode) || "n/a";
+
+    const isUnverifiedSender =
+      /sender|from/i.test(msg) && /(not\s+valid|not\s+verified|not\s+active|inactive|unverified|does\s+not\s+exist|not\s+allowed|authorized)/i.test(msg);
+    const isAuthError = response.statusCode === 401;
+    const isAccountBlocked = /not\s+activated|blocked|suspended|disabled/i.test(msg);
+
+    let reason = "api_error";
+    if (isAuthError) reason = "auth_error";
+    else if (isUnverifiedSender) reason = "unverified_sender";
+    else if (isAccountBlocked) reason = "account_inactive";
+
+    console.error(
+      `[XPSBank Mailjet Error] status=${response.statusCode} code=${errCode} reason=${reason} from=${sender.email}: ${msg}`
+    );
+    return {
+      ok: false,
+      provider: "mailjet",
+      statusCode: response.statusCode,
+      reason,
+      unverifiedSender: isUnverifiedSender,
+      authError: isAuthError,
+      accountInactive: isAccountBlocked,
+      senderEmail: sender.email,
+      error: msg,
+    };
+  } catch (err) {
+    const isTimeout = /timeout/i.test(err.message || "");
+    console.error(`[XPSBank Mailjet Exception] reason=${isTimeout ? "timeout" : "network"}: ${err.message}`);
+    return { ok: false, provider: "mailjet", reason: isTimeout ? "timeout" : "network", error: err.message };
+  }
 }
 
 function postJsonHttps({ hostname, path, headers, body, timeoutMs = 12000 }) {
@@ -71,86 +163,6 @@ function postJsonHttps({ hostname, path, headers, body, timeoutMs = 12000 }) {
     req.write(payload);
     req.end();
   });
-}
-
-async function sendViaBrevo({ apiKey, recipients, subject, html, text = "" }) {
-  if (apiKey.startsWith("xsmtpsib-")) {
-    console.error(
-      `[XPSBank Brevo Error] BREVO_API_KEY starts with "xsmtpsib-" (SMTP key). Use a Brevo v3 API key starting with "xkeysib-" from Brevo → SMTP & API → API Keys.`
-    );
-    return {
-      ok: false,
-      provider: "brevo",
-      reason: "smtp_key_instead_of_api_key",
-      error: "BREVO_API_KEY must be a v3 API key (xkeysib-), not an SMTP key (xsmtpsib-).",
-    };
-  }
-
-  const sender = getBrevoSender();
-  if (!sender) {
-    console.warn(`[XPSBank Email Fallback] BREVO_API_KEY is set, but BREVO_SENDER_EMAIL is missing or invalid. Skipped sending "${subject}" to ${recipients.join(", ")}`);
-    return {
-      ok: false,
-      provider: "brevo",
-      fallback: true,
-      reason: "missing_sender",
-      error: "BREVO_SENDER_EMAIL not configured",
-    };
-  }
-
-  try {
-    const payload = {
-      sender,
-      to: recipients.map((email) => ({ email })),
-      subject,
-      htmlContent: html,
-    };
-    if (text) payload.textContent = text;
-
-    const response = await postJsonHttps({
-      hostname: "api.brevo.com",
-      path: "/v3/smtp/email",
-      headers: { "api-key": apiKey },
-      body: payload,
-      timeoutMs: 12000,
-    });
-
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return { ok: true, provider: "brevo", id: response.body?.messageId || null };
-    }
-
-    const msg =
-      (response.body && (response.body.message || response.body.error || response.body.raw)) ||
-      `Brevo API returned HTTP ${response.statusCode}`;
-    const isUnverifiedSender =
-      /sender/i.test(msg) && /(not\s+valid|not\s+verified|unverified|does\s+not\s+exist|not\s+activated)/i.test(msg);
-    const isIpBlocked = /unrecognised ip|unauthorized ip|authorised ip|authorized ip|ip address/i.test(msg);
-    const isAuthError = response.statusCode === 401;
-
-    let reason = "api_error";
-    if (isIpBlocked) reason = "ip_blocked";
-    else if (isUnverifiedSender) reason = "unverified_sender";
-    else if (isAuthError) reason = "auth_error";
-
-    console.error(
-      `[XPSBank Brevo Error] status=${response.statusCode} code=${response.body?.code || "n/a"} reason=${reason} from=${sender.email}: ${msg}`
-    );
-    return {
-      ok: false,
-      provider: "brevo",
-      statusCode: response.statusCode,
-      reason,
-      unverifiedSender: isUnverifiedSender,
-      ipBlocked: isIpBlocked,
-      authError: isAuthError,
-      senderEmail: sender.email,
-      error: msg,
-    };
-  } catch (err) {
-    const isTimeout = /timeout/i.test(err.message || "");
-    console.error(`[XPSBank Brevo Exception] reason=${isTimeout ? "timeout" : "network"}: ${err.message}`);
-    return { ok: false, provider: "brevo", reason: isTimeout ? "timeout" : "network", error: err.message };
-  }
 }
 
 function escapeHtml(value) {
@@ -292,19 +304,27 @@ async function sendEmail({ to, subject, html, text = "" }) {
     return { ok: false, skipped: true, error: "No recipient provided" };
   }
 
-  const brevoApiKey = process.env.BREVO_API_KEY ? process.env.BREVO_API_KEY.trim() : "";
-  if (!brevoApiKey) {
-    console.warn(`[XPSBank Email Fallback] BREVO_API_KEY is not configured. Skipped sending "${subject}" to ${recipients.join(", ")}`);
+  const mailjetApiKey = process.env.MAILJET_API_KEY ? process.env.MAILJET_API_KEY.trim() : "";
+  const mailjetSecretKey = process.env.MAILJET_SECRET_KEY ? process.env.MAILJET_SECRET_KEY.trim() : "";
+  if (!mailjetApiKey) {
+    console.warn(`[XPSBank Email Fallback] MAILJET_API_KEY is not configured. Skipped sending "${subject}" to ${recipients.join(", ")}`);
     return {
       ok: false,
-      provider: "brevo",
+      provider: "mailjet",
       fallback: true,
       reason: "missing_key",
-      error: "BREVO_API_KEY not configured",
+      error: "MAILJET_API_KEY not configured",
     };
   }
 
-  return sendViaBrevo({ apiKey: brevoApiKey, recipients, subject, html, text });
+  return sendViaMailjet({
+    apiKey: mailjetApiKey,
+    secretKey: mailjetSecretKey,
+    recipients,
+    subject,
+    html,
+    text,
+  });
 }
 
 const EmailObj = {

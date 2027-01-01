@@ -80,17 +80,17 @@ exports.GenerateOtpLogic = async (req, res) => {
       });
     }
 
-    // Graceful fallback if Brevo is not configured or fails
+    // Graceful fallback if Mailjet is not configured or fails
     console.log(`[XPSBank Fallback OTP for ${user.email}] reason=${emailResult.reason || "error"} code=${genOtp}`);
-    let fallbackMsg = "Could not deliver OTP email via Brevo. Please verify Brevo settings or contact support.";
+    let fallbackMsg = "Could not deliver OTP email via Mailjet. Please verify your Mailjet settings or contact support.";
     if (emailResult.fallback) {
-      fallbackMsg = `Email service is not configured yet (BREVO_API_KEY / BREVO_SENDER_EMAIL). Use OTP code ${genOtp} to authorize this transfer.`;
-    } else if (emailResult.reason === "smtp_key_instead_of_api_key") {
-      fallbackMsg = "Brevo API key error: use a v3 API key (xkeysib-...), not an SMTP key.";
-    } else if (emailResult.ipBlocked) {
-      fallbackMsg = "Brevo blocked this server's IP. Disable Authorised IPs restriction in Brevo Security settings.";
+      fallbackMsg = `Email service is not configured yet (MAILJET_API_KEY / MAILJET_SECRET_KEY / MAILJET_SENDER_EMAIL). Use OTP code ${genOtp} to authorize this transfer.`;
+    } else if (emailResult.accountInactive) {
+      fallbackMsg = "Mailjet account sending is not yet activated. Contact Mailjet support to activate it.";
     } else if (emailResult.unverifiedSender) {
-      fallbackMsg = `Brevo sender (${emailResult.senderEmail || "configured sender"}) is not verified yet.`;
+      fallbackMsg = `Mailjet sender (${emailResult.senderEmail || "configured sender"}) is not verified yet.`;
+    } else if (emailResult.authError) {
+      fallbackMsg = "Mailjet rejected the API credentials (HTTP 401). Please check Render environment variables.";
     }
     return res.json({
       ok: true,
