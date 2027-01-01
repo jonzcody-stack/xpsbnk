@@ -4,29 +4,29 @@ const { sendEmail, passwordResetMessage, pinResetMessage, getBaseUrl } = require
 const { isValidEmail } = require("../utils/helpers");
 
 function handleResetEmailFailure({ req, emailResult, userEmail, resetUrl, label }) {
-  if (emailResult.accountInactive) {
+  if (emailResult.accessDenied) {
     console.log(`[XPSBank ${label} URL for ${userEmail}]: ${resetUrl}`);
     req.flash(
       "warning",
-      "Mailjet account sending is not yet activated. Complete sender/account verification or contact Mailjet support."
-    );
-  } else if (emailResult.unverifiedSender) {
-    console.log(`[XPSBank ${label} URL for ${userEmail}]: ${resetUrl}`);
-    req.flash(
-      "warning",
-      `Sender email (${emailResult.senderEmail || "your configured sender"}) is not yet verified in Mailjet. Verify it in your Mailjet dashboard, then retry.`
+      "Google Apps Script Web App access is restricted. Redeploy it with 'Execute as: Me' and 'Who has access: Anyone'."
     );
   } else if (emailResult.authError) {
     console.log(`[XPSBank ${label} URL for ${userEmail}]: ${resetUrl}`);
     req.flash(
       "warning",
-      "Mailjet rejected the API credentials (HTTP 401). Please verify MAILJET_API_KEY and MAILJET_SECRET_KEY in Render environment variables."
+      "Email relay secret mismatch. Verify APPS_SCRIPT_EMAIL_SECRET on Render matches EMAIL_SECRET in Google Apps Script."
+    );
+  } else if (emailResult.quotaExceeded) {
+    console.log(`[XPSBank ${label} URL for ${userEmail}]: ${resetUrl}`);
+    req.flash(
+      "warning",
+      "Daily Gmail sending limit reached (100/day on free Gmail). Please try again later."
     );
   } else if (emailResult.fallback) {
     console.log(`[XPSBank ${label} URL for ${userEmail}]: ${resetUrl}`);
     req.flash(
       "warning",
-      "Email service is not configured yet. Add MAILJET_API_KEY, MAILJET_SECRET_KEY, and MAILJET_SENDER_EMAIL in Render environment variables."
+      "Email service is not configured yet. Add APPS_SCRIPT_EMAIL_URL and APPS_SCRIPT_EMAIL_SECRET in Render environment variables."
     );
   } else {
     console.error(`[XPSBank ${label} Email Failed for ${userEmail}]: ${emailResult.error || "Unknown error"}`);

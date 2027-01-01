@@ -80,17 +80,17 @@ exports.GenerateOtpLogic = async (req, res) => {
       });
     }
 
-    // Graceful fallback if Mailjet is not configured or fails
+    // Graceful fallback if Google Apps Script relay is not configured or fails
     console.log(`[XPSBank Fallback OTP for ${user.email}] reason=${emailResult.reason || "error"} code=${genOtp}`);
-    let fallbackMsg = "Could not deliver OTP email via Mailjet. Please verify your Mailjet settings or contact support.";
+    let fallbackMsg = "Could not deliver OTP email. Please verify your Google Apps Script settings or contact support.";
     if (emailResult.fallback) {
-      fallbackMsg = `Email service is not configured yet (MAILJET_API_KEY / MAILJET_SECRET_KEY / MAILJET_SENDER_EMAIL). Use OTP code ${genOtp} to authorize this transfer.`;
-    } else if (emailResult.accountInactive) {
-      fallbackMsg = "Mailjet account sending is not yet activated. Contact Mailjet support to activate it.";
-    } else if (emailResult.unverifiedSender) {
-      fallbackMsg = `Mailjet sender (${emailResult.senderEmail || "configured sender"}) is not verified yet.`;
+      fallbackMsg = `Email service is not configured yet (APPS_SCRIPT_EMAIL_URL / APPS_SCRIPT_EMAIL_SECRET). Use OTP code ${genOtp} to authorize this transfer.`;
+    } else if (emailResult.accessDenied) {
+      fallbackMsg = "Google Apps Script Web App access is restricted. Redeploy with 'Execute as: Me' and 'Who has access: Anyone'.";
     } else if (emailResult.authError) {
-      fallbackMsg = "Mailjet rejected the API credentials (HTTP 401). Please check Render environment variables.";
+      fallbackMsg = "Email relay secret mismatch. Verify APPS_SCRIPT_EMAIL_SECRET matches EMAIL_SECRET in Google Apps Script.";
+    } else if (emailResult.quotaExceeded) {
+      fallbackMsg = "Daily Gmail sending limit reached (100/day). Please try again later.";
     }
     return res.json({
       ok: true,

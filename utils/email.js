@@ -19,124 +19,83 @@ function parseSender(raw, defaultName = BRAND_NAME) {
   return { name: defaultName, email: trimmed };
 }
 
-function getMailjetSender() {
-  const nameOverride = process.env.MAILJET_SENDER_NAME ? process.env.MAILJET_SENDER_NAME.trim() : BRAND_NAME;
-  const mjRaw = process.env.MAILJET_SENDER_EMAIL ? process.env.MAILJET_SENDER_EMAIL.trim() : "";
-  if (mjRaw) {
-    return parseSender(mjRaw, nameOverride);
-  }
-  return null;
+function getAppsScriptConfig() {
+  const url = process.env.APPS_SCRIPT_EMAIL_URL ? process.env.APPS_SCRIPT_EMAIL_URL.trim() : "";
+  const secret = process.env.APPS_SCRIPT_EMAIL_SECRET ? process.env.APPS_SCRIPT_EMAIL_SECRET.trim() : "";
+  const senderName = process.env.EMAIL_SENDER_NAME ? process.env.EMAIL_SENDER_NAME.trim() : BRAND_NAME;
+  return { url, secret, senderName };
 }
 
-async function sendViaMailjet({ apiKey, secretKey, recipients, subject, html, text = "" }) {
-  if (!secretKey) {
-    console.warn(`[XPSBank Email Fallback] MAILJET_API_KEY is set, but MAILJET_SECRET_KEY is missing. Skipped sending "${subject}" to ${recipients.join(", ")}`);
-    return {
-      ok: false,
-      provider: "mailjet",
-      fallback: true,
-      reason: "missing_secret",
-      error: "MAILJET_SECRET_KEY not configured",
-    };
-  }
+function stripHtmlToText(html = "") {
+  return String(html || "")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<\/(p|div|tr|h[1-6]|li)>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
 
-  const sender = getMailjetSender();
-  if (!sender) {
-    console.warn(`[XPSBank Email Fallback] MAILJET_API_KEY is set, but MAILJET_SENDER_EMAIL is missing or invalid. Skipped sending "${subject}" to ${recipients.join(", ")}`);
-    return {
-      ok: false,
-      provider: "mailjet",
-      fallback: true,
-      reason: "missing_sender",
-      error: "MAILJET_SENDER_EMAIL not configured",
-    };
-  }
-
-  try {
-    const message = {
-      From: {
-        Email: sender.email,
-        Name: sender.name,
-      },
-      To: recipients.map((email) => ({ Email: email })),
-      Subject: subject,
-      HTMLPart: html,
-    };
-    if (text) message.TextPart = text;
-
-    const authHeader = "Basic " + Buffer.from(`${apiKey}:${secretKey}`).toString("base64");
-    const response = await postJsonHttps({
-      hostname: "api.mailjet.com",
-      path: "/v3.1/send",
-      headers: { Authorization: authHeader },
-      body: { Messages: [message] },
-      timeoutMs: 12000,
-    });
-
-    const firstMsg = response.body && Array.isArray(response.body.Messages) ? response.body.Messages[0] : null;
-    const isOkHttp = response.statusCode >= 200 && response.statusCode < 300;
-    const isMsgError = firstMsg && String(firstMsg.Status || "").toLowerCase() === "error";
-
-    if (isOkHttp && !isMsgError) {
-      const msgId = firstMsg && Array.isArray(firstMsg.To) && firstMsg.To[0] ? firstMsg.To[0].MessageID : null;
-      return { ok: true, provider: "mailjet", id: msgId ? String(msgId) : null };
+function requestWithRedirects({ url, method = "POST", body = null, timeoutMs = 15000, maxRedirects = 5 }) {
+  return new Promise((resolve, reject) => {
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(url);
+    } catch (err) {
+      return reject(new Error(`Invalid APPS_SCRIPT_EMAIL_URL: ${url}`));
+    }
+    if (parsedUrl.protocol !== "https:") {
+      return reject(new Error("APPS_SCRIPT_EMAIL_URL must use https://"));
     }
 
-    const firstErr = firstMsg && Array.isArray(firstMsg.Errors) && firstMsg.Errors[0] ? firstMsg.Errors[0] : null;
-    const msg =
-      (firstErr && firstErr.ErrorMessage) ||
-      (response.body && (response.body.ErrorMessage || response.body.message || response.body.raw)) ||
-      `Mailjet API returned HTTP ${response.statusCode}`;
-    const errCode = (firstErr && firstErr.ErrorCode) || (response.body && response.body.StatusCode) || "n/a";
+    const payload = method === "POST" && body !== null ? JSON.stringify(body) : null;
+    const headers = { Accept: "application/json, text/plain, */*" };
+    if (payload !== null) {
+      headers["Content-Type"] = "application/json";
+      headers["Content-Length"] = Buffer.byteLength(payload);
+    }
 
-    const isUnverifiedSender =
-      /sender|from/i.test(msg) && /(not\s+valid|not\s+verified|not\s+active|inactive|unverified|does\s+not\s+exist|not\s+allowed|authorized)/i.test(msg);
-    const isAuthError = response.statusCode === 401;
-    const isAccountBlocked = /not\s+activated|blocked|suspended|disabled/i.test(msg);
-
-    let reason = "api_error";
-    if (isAuthError) reason = "auth_error";
-    else if (isUnverifiedSender) reason = "unverified_sender";
-    else if (isAccountBlocked) reason = "account_inactive";
-
-    console.error(
-      `[XPSBank Mailjet Error] status=${response.statusCode} code=${errCode} reason=${reason} from=${sender.email}: ${msg}`
-    );
-    return {
-      ok: false,
-      provider: "mailjet",
-      statusCode: response.statusCode,
-      reason,
-      unverifiedSender: isUnverifiedSender,
-      authError: isAuthError,
-      accountInactive: isAccountBlocked,
-      senderEmail: sender.email,
-      error: msg,
-    };
-  } catch (err) {
-    const isTimeout = /timeout/i.test(err.message || "");
-    console.error(`[XPSBank Mailjet Exception] reason=${isTimeout ? "timeout" : "network"}: ${err.message}`);
-    return { ok: false, provider: "mailjet", reason: isTimeout ? "timeout" : "network", error: err.message };
-  }
-}
-
-function postJsonHttps({ hostname, path, headers, body, timeoutMs = 12000 }) {
-  return new Promise((resolve, reject) => {
-    const payload = JSON.stringify(body);
     const req = https.request(
       {
-        hostname,
-        port: 443,
-        path,
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Content-Length": Buffer.byteLength(payload),
-          Accept: "application/json",
-          ...headers,
-        },
+        hostname: parsedUrl.hostname,
+        port: parsedUrl.port || 443,
+        path: `${parsedUrl.pathname}${parsedUrl.search}`,
+        method,
+        headers,
       },
       (res) => {
+        const statusCode = res.statusCode || 0;
+        const location = res.headers && res.headers.location;
+
+        // Google Apps Script Web Apps respond to POST with 302 -> script.googleusercontent.com (must follow with GET)
+        if ([301, 302, 303, 307, 308].includes(statusCode) && location) {
+          res.resume();
+          if (maxRedirects <= 0) {
+            return reject(new Error("Too many redirects from Google Apps Script"));
+          }
+          const nextUrl = new URL(location, parsedUrl).toString();
+          const nextMethod = [307, 308].includes(statusCode) ? method : "GET";
+          const nextBody = nextMethod === "POST" ? body : null;
+          return requestWithRedirects({
+            url: nextUrl,
+            method: nextMethod,
+            body: nextBody,
+            timeoutMs,
+            maxRedirects: maxRedirects - 1,
+          })
+            .then(resolve)
+            .catch(reject);
+        }
+
         let data = "";
         res.on("data", (chunk) => {
           data += chunk;
@@ -150,7 +109,7 @@ function postJsonHttps({ hostname, path, headers, body, timeoutMs = 12000 }) {
               parsed = { raw: data };
             }
           }
-          resolve({ statusCode: res.statusCode || 0, body: parsed });
+          resolve({ statusCode, body: parsed, raw: data, contentType: res.headers["content-type"] || "" });
         });
       }
     );
@@ -160,9 +119,84 @@ function postJsonHttps({ hostname, path, headers, body, timeoutMs = 12000 }) {
     });
 
     req.on("error", (err) => reject(err));
-    req.write(payload);
+    if (payload !== null) {
+      req.write(payload);
+    }
     req.end();
   });
+}
+
+async function sendViaAppsScript({ url, secret, senderName, recipients, subject, html, text = "" }) {
+  if (!secret) {
+    console.warn(`[XPSBank Email Fallback] APPS_SCRIPT_EMAIL_URL is set, but APPS_SCRIPT_EMAIL_SECRET is missing. Skipped sending "${subject}" to ${recipients.join(", ")}`);
+    return {
+      ok: false,
+      provider: "apps_script",
+      fallback: true,
+      reason: "missing_secret",
+      error: "APPS_SCRIPT_EMAIL_SECRET not configured",
+    };
+  }
+
+  try {
+    const response = await requestWithRedirects({
+      url,
+      method: "POST",
+      body: {
+        secret,
+        to: recipients.join(","),
+        subject,
+        html,
+        text: text || stripHtmlToText(html),
+        senderName,
+      },
+      timeoutMs: 15000,
+    });
+
+    if (response.statusCode >= 200 && response.statusCode < 300 && response.body && response.body.ok === true) {
+      return { ok: true, provider: "apps_script", id: response.body.id || null };
+    }
+
+    const rawSnippet = String(response.raw || "").slice(0, 300);
+    const isHtmlResponse = /text\/html/i.test(response.contentType || "") || /<(!DOCTYPE|html)/i.test(rawSnippet);
+    const isAccessIssue =
+      isHtmlResponse && /accounts\.google\.com|sign in|ServiceLogin|Access Denied|Sorry, unable to open/i.test(response.raw || "");
+
+    const msg =
+      (response.body && (response.body.error || response.body.message)) ||
+      (isAccessIssue
+        ? "Google Apps Script returned a login/access page. Redeploy the Web App with 'Execute as: Me' and 'Who has access: Anyone'."
+        : `Google Apps Script returned HTTP ${response.statusCode}`);
+
+    const isBadSecret = /unauthorized|invalid secret/i.test(msg);
+    const isQuotaError = /invoked too many times|limit exceeded|quota/i.test(msg);
+
+    let reason = "api_error";
+    if (isAccessIssue) reason = "access_denied";
+    else if (isBadSecret) reason = "auth_error";
+    else if (isQuotaError) reason = "quota_exceeded";
+
+    console.error(`[XPSBank AppsScript Error] status=${response.statusCode} reason=${reason}: ${msg}`);
+    return {
+      ok: false,
+      provider: "apps_script",
+      statusCode: response.statusCode,
+      reason,
+      authError: isBadSecret,
+      accessDenied: isAccessIssue,
+      quotaExceeded: isQuotaError,
+      error: msg,
+    };
+  } catch (err) {
+    const isTimeout = /timeout/i.test(err.message || "");
+    console.error(`[XPSBank AppsScript Exception] reason=${isTimeout ? "timeout" : "network"}: ${err.message}`);
+    return {
+      ok: false,
+      provider: "apps_script",
+      reason: isTimeout ? "timeout" : "network",
+      error: err.message,
+    };
+  }
 }
 
 function escapeHtml(value) {
@@ -304,22 +338,22 @@ async function sendEmail({ to, subject, html, text = "" }) {
     return { ok: false, skipped: true, error: "No recipient provided" };
   }
 
-  const mailjetApiKey = process.env.MAILJET_API_KEY ? process.env.MAILJET_API_KEY.trim() : "";
-  const mailjetSecretKey = process.env.MAILJET_SECRET_KEY ? process.env.MAILJET_SECRET_KEY.trim() : "";
-  if (!mailjetApiKey) {
-    console.warn(`[XPSBank Email Fallback] MAILJET_API_KEY is not configured. Skipped sending "${subject}" to ${recipients.join(", ")}`);
+  const { url, secret, senderName } = getAppsScriptConfig();
+  if (!url) {
+    console.warn(`[XPSBank Email Fallback] APPS_SCRIPT_EMAIL_URL is not configured. Skipped sending "${subject}" to ${recipients.join(", ")}`);
     return {
       ok: false,
-      provider: "mailjet",
+      provider: "apps_script",
       fallback: true,
-      reason: "missing_key",
-      error: "MAILJET_API_KEY not configured",
+      reason: "missing_url",
+      error: "APPS_SCRIPT_EMAIL_URL not configured",
     };
   }
 
-  return sendViaMailjet({
-    apiKey: mailjetApiKey,
-    secretKey: mailjetSecretKey,
+  return sendViaAppsScript({
+    url,
+    secret,
+    senderName,
     recipients,
     subject,
     html,

@@ -235,29 +235,29 @@ exports.ResendVerificationEmail = async (req, res) => {
       req.flash("success", `Verification link sent to ${user.email}.`);
     } else {
       const verifyUrl = `${getBaseUrl(req)}/verify-email/?token=${encodeURIComponent(token)}`;
-      if (result.accountInactive) {
+      if (result.accessDenied) {
         console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
         req.flash(
           "warning",
-          "Mailjet account sending is not yet activated. Complete sender/account verification or contact Mailjet support."
-        );
-      } else if (result.unverifiedSender) {
-        console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
-        req.flash(
-          "warning",
-          `Sender email (${result.senderEmail || "your configured sender"}) is not yet verified in Mailjet. Verify it in your Mailjet dashboard, then try again.`
+          "Google Apps Script Web App access is restricted. Redeploy it with 'Execute as: Me' and 'Who has access: Anyone'."
         );
       } else if (result.authError) {
         console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
         req.flash(
           "warning",
-          "Mailjet rejected the API credentials (HTTP 401). Please verify MAILJET_API_KEY and MAILJET_SECRET_KEY in Render environment variables."
+          "Email relay secret mismatch. Verify APPS_SCRIPT_EMAIL_SECRET on Render matches EMAIL_SECRET in Google Apps Script."
+        );
+      } else if (result.quotaExceeded) {
+        console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
+        req.flash(
+          "warning",
+          "Daily Gmail sending limit reached (100/day on free Gmail). Please try again later."
         );
       } else if (result.fallback) {
         console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
         req.flash(
           "warning",
-          "Email service is not configured yet. Add MAILJET_API_KEY, MAILJET_SECRET_KEY, and MAILJET_SENDER_EMAIL in Render environment variables."
+          "Email service is not configured yet. Add APPS_SCRIPT_EMAIL_URL and APPS_SCRIPT_EMAIL_SECRET in Render environment variables."
         );
       } else {
         console.error(`[XPSBank Verification Email Failed for ${user.email}]: ${result.error || "Unknown error"}`);
