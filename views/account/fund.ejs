@@ -103,7 +103,7 @@
           <div class="py-3.5 first:pt-0 flex items-center justify-between gap-4">
             <div class="min-w-0">
               <p class="text-xs xps-muted font-medium"><%= row.label %></p>
-              <p class="text-sm sm:text-base font-bold mt-0.5 break-words <%= row.mono ? 'font-mono tracking-wide' : '' %>">
+              <p class="text-sm sm:text-base font-bold mt-0.5 break-words notranslate <%= row.mono ? 'font-mono tracking-wide' : '' %>">
                 <%= row.value %>
               </p>
             </div>
@@ -297,7 +297,7 @@
               <span class="font-bold text-sm"><%= w.name %></span>
               <span class="text-[11px] font-mono xps-muted"><%= w.tag %></span>
             </div>
-            <p class="font-mono text-xs break-all text-mint-500"><%= w.addr %></p>
+            <p class="font-mono text-xs break-all text-mint-500 notranslate"><%= w.addr %></p>
           </button>
         <% }); %>
       </div>

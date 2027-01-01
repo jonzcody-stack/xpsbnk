@@ -39,17 +39,35 @@ exports.PasswordResetLogic = async (req, res) => {
 
     if (!emailResult.ok) {
       const resetUrl = `${getBaseUrl(req)}/reset/${token}`;
-      if (emailResult.unverifiedSender) {
+      if (emailResult.reason === "smtp_key_instead_of_api_key") {
+        console.log(`[XPSBank Password Reset URL for ${user.email}]: ${resetUrl}`);
+        req.flash(
+          "warning",
+          "Brevo is misconfigured: BREVO_API_KEY must be a v3 API key (xkeysib-...), not an SMTP key (xsmtpsib-...)."
+        );
+      } else if (emailResult.ipBlocked) {
+        console.log(`[XPSBank Password Reset URL for ${user.email}]: ${resetUrl}`);
+        req.flash(
+          "warning",
+          "Brevo blocked the request due to Authorised IPs restriction. Disable IP restriction in Brevo Security settings and retry."
+        );
+      } else if (emailResult.unverifiedSender) {
         console.log(`[XPSBank Password Reset URL for ${user.email}]: ${resetUrl}`);
         req.flash(
           "warning",
           `Sender email (${emailResult.senderEmail || "your configured sender"}) is not yet verified in Brevo. Verify it in Brevo under Senders & IP, then retry.`
         );
-      } else if (emailResult.unverifiedDomain) {
+      } else if (emailResult.authError) {
         console.log(`[XPSBank Password Reset URL for ${user.email}]: ${resetUrl}`);
         req.flash(
           "warning",
-          `Resend is currently in testing mode (only sends to ${emailResult.allowedTestEmail || "your Resend account email"}). Configure BREVO_API_KEY + BREVO_SENDER_EMAIL for a single verified Gmail sender, or verify a domain at resend.com/domains.`
+          "Brevo rejected the API key (HTTP 401). Please check BREVO_API_KEY and Authorised IPs in your Brevo dashboard."
+        );
+      } else if (emailResult.fallback) {
+        console.log(`[XPSBank Password Reset URL for ${user.email}]: ${resetUrl}`);
+        req.flash(
+          "warning",
+          "Email service is not configured yet. Add BREVO_API_KEY and BREVO_SENDER_EMAIL in Render environment variables."
         );
       } else {
         req.flash(
@@ -115,17 +133,35 @@ exports.PinResetLogic = async (req, res) => {
 
     if (!emailResult.ok) {
       const resetUrl = `${getBaseUrl(req)}/reset-pin/${token}`;
-      if (emailResult.unverifiedSender) {
+      if (emailResult.reason === "smtp_key_instead_of_api_key") {
+        console.log(`[XPSBank PIN Reset URL for ${user.email}]: ${resetUrl}`);
+        req.flash(
+          "warning",
+          "Brevo is misconfigured: BREVO_API_KEY must be a v3 API key (xkeysib-...), not an SMTP key (xsmtpsib-...)."
+        );
+      } else if (emailResult.ipBlocked) {
+        console.log(`[XPSBank PIN Reset URL for ${user.email}]: ${resetUrl}`);
+        req.flash(
+          "warning",
+          "Brevo blocked the request due to Authorised IPs restriction. Disable IP restriction in Brevo Security settings and retry."
+        );
+      } else if (emailResult.unverifiedSender) {
         console.log(`[XPSBank PIN Reset URL for ${user.email}]: ${resetUrl}`);
         req.flash(
           "warning",
           `Sender email (${emailResult.senderEmail || "your configured sender"}) is not yet verified in Brevo. Verify it in Brevo under Senders & IP, then retry.`
         );
-      } else if (emailResult.unverifiedDomain) {
+      } else if (emailResult.authError) {
         console.log(`[XPSBank PIN Reset URL for ${user.email}]: ${resetUrl}`);
         req.flash(
           "warning",
-          `Resend is currently in testing mode (only sends to ${emailResult.allowedTestEmail || "your Resend account email"}). Configure BREVO_API_KEY + BREVO_SENDER_EMAIL for a single verified Gmail sender, or verify a domain at resend.com/domains.`
+          "Brevo rejected the API key (HTTP 401). Please check BREVO_API_KEY and Authorised IPs in your Brevo dashboard."
+        );
+      } else if (emailResult.fallback) {
+        console.log(`[XPSBank PIN Reset URL for ${user.email}]: ${resetUrl}`);
+        req.flash(
+          "warning",
+          "Email service is not configured yet. Add BREVO_API_KEY and BREVO_SENDER_EMAIL in Render environment variables."
         );
       } else {
         req.flash(

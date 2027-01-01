@@ -80,14 +80,22 @@ exports.GenerateOtpLogic = async (req, res) => {
       });
     }
 
-    // Graceful fallback if Resend is not configured or network fails
-    console.log(`[XPSBank Dev/Fallback OTP for ${user.email}]: ${genOtp}`);
+    // Graceful fallback if Brevo is not configured or fails
+    console.log(`[XPSBank Fallback OTP for ${user.email}] reason=${emailResult.reason || "error"} code=${genOtp}`);
+    let fallbackMsg = "Could not deliver OTP email via Brevo. Please verify Brevo settings or contact support.";
+    if (emailResult.fallback) {
+      fallbackMsg = `Email service is not configured yet (BREVO_API_KEY / BREVO_SENDER_EMAIL). Use OTP code ${genOtp} to authorize this transfer.`;
+    } else if (emailResult.reason === "smtp_key_instead_of_api_key") {
+      fallbackMsg = "Brevo API key error: use a v3 API key (xkeysib-...), not an SMTP key.";
+    } else if (emailResult.ipBlocked) {
+      fallbackMsg = "Brevo blocked this server's IP. Disable Authorised IPs restriction in Brevo Security settings.";
+    } else if (emailResult.unverifiedSender) {
+      fallbackMsg = `Brevo sender (${emailResult.senderEmail || "configured sender"}) is not verified yet.`;
+    }
     return res.json({
       ok: true,
       fallback: true,
-      message: emailResult.fallback
-        ? `Email provider is in fallback mode. Use OTP code ${genOtp} to authorize this transfer.`
-        : `Could not reach email provider. Fallback OTP generated—please retry email or contact support.`,
+      message: fallbackMsg,
     });
   } catch (err) {
     console.error("[GenerateOtp Error]", err);
@@ -153,6 +161,7 @@ exports.DomesticTransferLogic = async (req, res) => {
 
     const reference = generateReference("TRF");
     user.balance = Number((user.balance - amount).toFixed(2));
+    user.totalWithdrawn = Number(((Number(user.totalWithdrawn) || 0) + amount).toFixed(2));
     user.otpCode = null;
     user.otpExpires = null;
 
@@ -165,7 +174,7 @@ exports.DomesticTransferLogic = async (req, res) => {
       type: "transfer",
       category: "Domestic Transfer",
       channel: "Online Banking",
-      status: "completed",
+      status: "successful",
       description: `Domestic transfer to ${accountName} (${bankName})`,
       recipientName: accountName,
       recipientAccount: accountNumber,
@@ -294,6 +303,7 @@ exports.WireTransferLogic = async (req, res) => {
 
     const reference = generateReference("WIR");
     user.balance = Number((user.balance - amount).toFixed(2));
+    user.totalWithdrawn = Number(((Number(user.totalWithdrawn) || 0) + amount).toFixed(2));
     user.otpCode = null;
     user.otpExpires = null;
 
@@ -306,7 +316,7 @@ exports.WireTransferLogic = async (req, res) => {
       type: "wire",
       category: "Wire Transfer",
       channel: "SWIFT Wire",
-      status: "completed",
+      status: "successful",
       description: `Wire transfer to ${accountName} (${bankName}, ${country})`,
       recipientName: accountName,
       recipientAccount: accountNumber,

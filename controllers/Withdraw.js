@@ -81,7 +81,7 @@ exports.CryptoWithdrawalLogic = async (req, res) => {
       date: now,
       method: wallet.toUpperCase(),
       destination: walletAddress,
-      status: "completed",
+      status: "approved",
     });
 
     user.transactions.push({
@@ -92,7 +92,7 @@ exports.CryptoWithdrawalLogic = async (req, res) => {
       type: "withdrawal",
       category: "Crypto Withdrawal",
       channel: wallet.toUpperCase(),
-      status: "completed",
+      status: "successful",
       description: `${wallet.toUpperCase()} withdrawal to ${walletAddress.slice(0, 12)}...`,
       recipientAccount: walletAddress,
       recipientBank: wallet.toUpperCase(),
@@ -191,7 +191,7 @@ exports.BankWithdrawalLogic = async (req, res) => {
       bankName,
       accountNumber,
       routingNumber,
-      status: "completed",
+      status: "approved",
     });
 
     user.transactions.push({
@@ -202,7 +202,7 @@ exports.BankWithdrawalLogic = async (req, res) => {
       type: "withdrawal",
       category: "Bank Withdrawal",
       channel: "ACH Bank Withdrawal",
-      status: "completed",
+      status: "successful",
       description: `Bank withdrawal to ${bankName} (${accountNumber})`,
       recipientBank: bankName,
       recipientAccount: accountNumber,

@@ -40,9 +40,10 @@
       </select>
       <select id="txn-status-filter" class="xps-input sm:w-auto" aria-label="Filter by status">
         <option value="all">All Statuses</option>
-        <option value="completed">Completed</option>
-        <option value="verified">Verified</option>
         <option value="pending">Pending</option>
+        <option value="successful">Successful</option>
+        <option value="failed">Failed</option>
+        <option value="declined">Declined</option>
       </select>
     </div>
   </search>
@@ -73,9 +74,19 @@
           <tbody id="txn-tbody" class="divide-y divide-[var(--xps-border)]">
             <% txns.forEach(function(txn, idx) {
               const dt = txn.date ? new Date(txn.date) : new Date();
-              const isInflow = ['credit', 'deposit'].includes(txn.type);
-              const st = txn.status || 'completed';
-              const searchBlob = [txn.reference, txn.description, txn.recipientName, txn.recipientBank, txn.recipientAccount, txn.category, txn.channel, txn.narration].join(' ').toLowerCase();
+              const isInflow = ['credit', 'deposit', 'loan'].includes(txn.type);
+              const rawSt = String(txn.status || 'pending').toLowerCase();
+              const st = ['completed', 'approved', 'verified', 'successful'].includes(rawSt)
+                ? 'successful'
+                : rawSt === 'failed'
+                  ? 'failed'
+                  : rawSt === 'declined'
+                    ? 'declined'
+                    : 'pending';
+              const displayChannel = txn.type === 'loan' && (!txn.channel || txn.channel === 'Online Banking')
+                ? 'Loan Application'
+                : (txn.channel || 'Online Banking');
+              const searchBlob = [txn.reference, txn.description, txn.recipientName, txn.recipientBank, txn.recipientAccount, txn.category, displayChannel, txn.narration, st].join(' ').toLowerCase();
             %>
               <tr
                 class="txn-row hover:bg-[var(--xps-surface-2)]/60 transition cursor-pointer"
@@ -84,16 +95,16 @@
                 data-search="<%= searchBlob %>"
                 onclick="openTxnModal(<%= idx %>)"
               >
-                <td data-label="Date & Time" class="py-3.5 pr-4 whitespace-nowrap font-mono text-xs">
+                <td data-label="Date & Time" class="py-3.5 pr-4 whitespace-nowrap font-mono text-xs notranslate">
                   <div class="font-semibold"><%= dt.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit' }) %></div>
                   <div class="xps-muted"><%= dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) %></div>
                 </td>
-                <td data-label="Reference" class="py-3.5 pr-4 font-mono text-xs font-semibold">
+                <td data-label="Reference" class="py-3.5 pr-4 font-mono text-xs font-semibold notranslate">
                   <%= txn.reference || 'XPS-LEGACY' %>
                 </td>
                 <td data-label="Type / Channel" class="py-3.5 pr-4">
                   <div class="font-bold capitalize"><%= txn.category || txn.type %></div>
-                  <div class="text-xs xps-muted"><%= txn.channel || 'Online Banking' %></div>
+                  <div class="text-xs xps-muted"><%= displayChannel %></div>
                 </td>
                 <td data-label="Details" class="py-3.5 pr-4 max-w-xs">
                   <div class="font-medium truncate"><%= txn.description || '-' %></div>
@@ -103,14 +114,14 @@
                     </div>
                   <% } %>
                 </td>
-                <td data-label="Amount" class="py-3.5 pr-4 text-right font-mono font-extrabold whitespace-nowrap <%= isInflow ? 'text-mint-500' : '' %>">
+                <td data-label="Amount" class="py-3.5 pr-4 text-right font-mono font-extrabold whitespace-nowrap notranslate <%= isInflow ? 'text-mint-500' : '' %>">
                   <%= isInflow ? '+' : '-' %><%= fmtMoney(txn.amount) %>
                 </td>
-                <td data-label="Balance After" class="py-3.5 pr-4 text-right font-mono text-xs xps-muted whitespace-nowrap">
+                <td data-label="Balance After" class="py-3.5 pr-4 text-right font-mono text-xs xps-muted whitespace-nowrap notranslate">
                   <%= txn.balanceAfter !== undefined && txn.balanceAfter !== null ? fmtMoney(txn.balanceAfter) : '—' %>
                 </td>
                 <td data-label="Status" class="py-3.5 text-right">
-                  <span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase <%= ['completed','approved','verified'].includes(st) ? 'bg-mint-500/15 text-mint-500' : st === 'pending' ? 'bg-amber-500/15 text-amber-400' : 'bg-rose-500/15 text-rose-400' %>">
+                  <span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase <%= st === 'successful' ? 'bg-mint-500/15 text-mint-500' : st === 'pending' ? 'bg-amber-500/15 text-amber-400' : 'bg-rose-500/15 text-rose-400' %>">
                     <%= st %>
                   </span>
                 </td>
@@ -139,11 +150,22 @@
     const t = XPS_TXNS[idx];
     if (!t) return;
     const dt = t.date ? new Date(t.date) : new Date();
+    const rawSt = String(t.status || "pending").toLowerCase();
+    const displayStatus = ["completed", "approved", "verified", "successful"].includes(rawSt)
+      ? "SUCCESSFUL"
+      : rawSt === "failed"
+        ? "FAILED"
+        : rawSt === "declined"
+          ? "DECLINED"
+          : "PENDING";
+    const displayChannel = t.type === "loan" && (!t.channel || t.channel === "Online Banking")
+      ? "Loan Application"
+      : (t.channel || "Online Banking");
     const rows = [
       ["Reference ID", t.reference || "XPS-LEGACY"],
-      ["Status", (t.status || "completed").toUpperCase()],
+      ["Status", displayStatus],
       ["Category", t.category || t.type],
-      ["Channel", t.channel || "Online Banking"],
+      ["Channel", displayChannel],
       ["Amount", "$" + Number(t.amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })],
       ["Balance After", t.balanceAfter !== undefined && t.balanceAfter !== null ? "$" + Number(t.balanceAfter).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "N/A"],
       ["Date", dt.toLocaleDateString("en-US", { weekday: "short", year: "numeric", month: "short", day: "2-digit" })],

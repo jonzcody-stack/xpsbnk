@@ -679,6 +679,40 @@ html {
   --tw-backdrop-sepia:  ;
 }
 
+.container {
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .container {
+    max-width: 640px;
+  }
+}
+
+@media (min-width: 768px) {
+  .container {
+    max-width: 768px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .container {
+    max-width: 1024px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .container {
+    max-width: 1280px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .container {
+    max-width: 1536px;
+  }
+}
+
 .alert {
   display: flex;
   width: 100%;
@@ -2809,6 +2843,10 @@ html {
   height: 2.75rem;
 }
 
+.max-h-72 {
+  max-height: 18rem;
+}
+
 .min-h-\[120px\] {
   min-height: 120px;
 }
@@ -3734,6 +3772,16 @@ html {
   padding-right: 0.875rem;
 }
 
+.px-1\.5 {
+  padding-left: 0.375rem;
+  padding-right: 0.375rem;
+}
+
+.px-1 {
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+}
+
 .py-4 {
   padding-top: 1rem;
   padding-bottom: 1rem;
@@ -3789,6 +3837,26 @@ html {
 
 .pl-1 {
   padding-left: 0.25rem;
+}
+
+.pb-2 {
+  padding-bottom: 0.5rem;
+}
+
+.pb-1\.5 {
+  padding-bottom: 0.375rem;
+}
+
+.pb-1 {
+  padding-bottom: 0.25rem;
+}
+
+.pr-0\.5 {
+  padding-right: 0.125rem;
+}
+
+.pr-0 {
+  padding-right: 0px;
 }
 
 .pt-16 {
@@ -4143,16 +4211,16 @@ html {
   opacity: 0.7;
 }
 
-.opacity-0 {
-  opacity: 0;
-}
-
 .opacity-25 {
   opacity: 0.25;
 }
 
 .opacity-75 {
   opacity: 0.75;
+}
+
+.opacity-0 {
+  opacity: 0;
 }
 
 .opacity-100 {
@@ -4350,6 +4418,18 @@ html {
   color: rgb(10 11 13 / var(--tw-text-opacity));
 }
 
+.placeholder\:opacity-60::-moz-placeholder {
+  opacity: 0.6;
+}
+
+.placeholder\:opacity-60:-ms-input-placeholder {
+  opacity: 0.6;
+}
+
+.placeholder\:opacity-60::placeholder {
+  opacity: 0.6;
+}
+
 .backdrop\:bg-black\/70::-webkit-backdrop {
   background-color: rgb(0 0 0 / 0.7);
 }
@@ -4475,6 +4555,16 @@ html {
 
 .hover\:file\:opacity-90::file-selector-button:hover {
   opacity: 0.9;
+}
+
+.focus\:border-mint-500:focus {
+  --tw-border-opacity: 1;
+  border-color: rgb(75 242 161 / var(--tw-border-opacity));
+}
+
+.focus\:outline-none:focus {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 .peer:checked ~ .peer-checked\:border-mint-500 {

@@ -43,7 +43,7 @@ exports.LoanRequestLogic = async (req, res) => {
       receiver,
       narration,
       date: now,
-      status: "processing",
+      status: "pending",
     });
 
     user.transactions.push({
@@ -53,7 +53,7 @@ exports.LoanRequestLogic = async (req, res) => {
       date: now,
       type: "loan",
       category: loanType,
-      channel: "Online Banking",
+      channel: "Loan Application",
       status: "pending",
       description: `${loanType} application (${durationMonths} months)`,
       recipientName: receiver,

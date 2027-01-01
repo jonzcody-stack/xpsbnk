@@ -98,20 +98,9 @@
             <label for="country" class="block text-xs font-semibold mb-1">Country <span class="text-rose-400">*</span></label>
             <select id="country" name="country" required autocomplete="country-name" class="xps-input">
               <option value="">Select</option>
-              <option value="United States">United States</option>
-              <option value="United Kingdom">United Kingdom</option>
-              <option value="Canada">Canada</option>
-              <option value="Germany">Germany</option>
-              <option value="France">France</option>
-              <option value="Spain">Spain</option>
-              <option value="Sweden">Sweden</option>
-              <option value="Australia">Australia</option>
-              <option value="Nigeria">Nigeria</option>
-              <option value="South Africa">South Africa</option>
-              <option value="United Arab Emirates">United Arab Emirates</option>
-              <option value="Singapore">Singapore</option>
-              <option value="Japan">Japan</option>
-              <option value="Brazil">Brazil</option>
+              <% (countries || []).forEach(function(c) { %>
+                <option value="<%= c %>"><%= c %></option>
+              <% }); %>
               <option value="Other">Other</option>
             </select>
           </div>

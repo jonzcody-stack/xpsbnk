@@ -43,7 +43,7 @@
             data-maskable-amount
             data-raw-value="<%= fmtMoney(currentUser.balance) %>"
             data-mask-value="••••••••"
-            class="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight mt-1"
+            class="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight mt-1 notranslate"
           >
             <%= fmtMoney(currentUser.balance) %>
           </h1>
@@ -64,7 +64,7 @@
         <div>
           <p class="text-xs text-slate-400" data-i18n="Account Number">Account Number</p>
           <div class="flex items-center gap-2 mt-0.5">
-            <span class="font-mono text-base font-bold tracking-wider"><%= currentUser.accountNumber %></span>
+            <span class="font-mono text-base font-bold tracking-wider notranslate"><%= currentUser.accountNumber %></span>
             <button type="button" onclick="navigator.clipboard?.writeText('<%= currentUser.accountNumber %>'); this.textContent='Copied';" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-obsidian-800 hover:bg-mint-500 hover:text-obsidian-900 transition">Copy</button>
           </div>
         </div>
@@ -118,11 +118,11 @@
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
     <div class="rounded-2xl xps-surface border p-5">
       <p class="text-xs font-mono uppercase xps-muted">Total Deposited</p>
-      <p data-maskable-amount data-raw-value="<%= fmtMoney(currentUser.totalDeposit) %>" data-mask-value="••••••" class="text-2xl font-extrabold font-mono mt-1.5 text-mint-500"><%= fmtMoney(currentUser.totalDeposit) %></p>
+      <p data-maskable-amount data-raw-value="<%= fmtMoney(currentUser.totalDeposit) %>" data-mask-value="••••••" class="text-2xl font-extrabold font-mono mt-1.5 text-mint-500 notranslate"><%= fmtMoney(currentUser.totalDeposit) %></p>
     </div>
     <div class="rounded-2xl xps-surface border p-5">
       <p class="text-xs font-mono uppercase xps-muted">Total Withdrawn</p>
-      <p data-maskable-amount data-raw-value="<%= fmtMoney(currentUser.totalWithdrawn) %>" data-mask-value="••••••" class="text-2xl font-extrabold font-mono mt-1.5"><%= fmtMoney(currentUser.totalWithdrawn) %></p>
+      <p data-maskable-amount data-raw-value="<%= fmtMoney(currentUser.totalWithdrawn) %>" data-mask-value="••••••" class="text-2xl font-extrabold font-mono mt-1.5 notranslate"><%= fmtMoney(currentUser.totalWithdrawn) %></p>
     </div>
     <div class="rounded-2xl xps-surface border p-5">
       <p class="text-xs font-mono uppercase xps-muted" data-i18n="Account Type">Account Type</p>
@@ -208,19 +208,29 @@
       <div class="divide-y divide-[var(--xps-border)]">
         <% recentTxns.forEach(function(txn) {
           const dt = txn.date ? new Date(txn.date) : new Date();
-          const isInflow = ['credit', 'deposit'].includes(txn.type);
-          const st = txn.status || 'completed';
+          const isInflow = ['credit', 'deposit', 'loan'].includes(txn.type);
+          const rawSt = String(txn.status || 'pending').toLowerCase();
+          const st = ['completed', 'approved', 'verified', 'successful'].includes(rawSt)
+            ? 'successful'
+            : rawSt === 'failed'
+              ? 'failed'
+              : rawSt === 'declined'
+                ? 'declined'
+                : 'pending';
+          const displayChannel = txn.type === 'loan' && (!txn.channel || txn.channel === 'Online Banking')
+            ? 'Loan Application'
+            : (txn.channel || '');
         %>
           <div class="py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <span class="font-bold text-sm truncate"><%= txn.description || txn.category || txn.type %></span>
-                <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[var(--xps-surface-2)] xps-muted"><%= txn.reference || 'XPS' %></span>
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[var(--xps-surface-2)] xps-muted notranslate"><%= txn.reference || 'XPS' %></span>
               </div>
               <div class="text-xs xps-muted mt-0.5 font-mono">
-                <%= dt.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) %> &bull;
-                <%= dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) %>
-                <% if (txn.channel) { %> &bull; <%= txn.channel %><% } %>
+                <span class="notranslate"><%= dt.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) %> &bull;
+                <%= dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) %></span>
+                <% if (displayChannel) { %> &bull; <%= displayChannel %><% } %>
               </div>
             </div>
             <div class="text-right">
@@ -228,11 +238,11 @@
                 data-maskable-amount
                 data-raw-value="<%= isInflow ? '+' : '-' %><%= fmtMoney(txn.amount) %>"
                 data-mask-value="••••••"
-                class="font-mono font-extrabold text-sm <%= isInflow ? 'text-mint-500' : '' %>"
+                class="font-mono font-extrabold text-sm notranslate <%= isInflow ? 'text-mint-500' : '' %>"
               >
                 <%= isInflow ? '+' : '-' %><%= fmtMoney(txn.amount) %>
               </div>
-              <span class="inline-block mt-0.5 text-[11px] font-bold uppercase px-2 py-0.5 rounded-full <%= ['completed','approved','verified'].includes(st) ? 'bg-mint-500/15 text-mint-500' : st === 'pending' ? 'bg-amber-500/15 text-amber-400' : 'bg-rose-500/15 text-rose-400' %>">
+              <span class="inline-block mt-0.5 text-[11px] font-bold uppercase px-2 py-0.5 rounded-full <%= st === 'successful' ? 'bg-mint-500/15 text-mint-500' : st === 'pending' ? 'bg-amber-500/15 text-amber-400' : 'bg-rose-500/15 text-rose-400' %>">
                 <%= st %>
               </span>
             </div>

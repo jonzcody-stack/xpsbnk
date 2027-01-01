@@ -25,7 +25,14 @@ const dotenv = require("dotenv");
 
 dotenv.config();
 
+const path = require("path");
 const User = require("./models/user");
+const { COUNTRIES } = require("./utils/countries");
+const {
+  sendEmail,
+  depositApprovedMessage,
+  depositDeclinedMessage,
+} = require("./utils/email");
 const {
   ensureUserRoutingNumbers,
   reconcileUserLedger,
@@ -34,6 +41,10 @@ const {
 
 // ADMIN BRO CONFIGURATION
 AdminBro.registerAdapter(AdminBroMongoose);
+
+const collapsibleArrayComponent = AdminBro.bundle(
+  path.join(__dirname, "admin/components/CollapsibleArray")
+);
 
 const AdminBroOptions = {
   branding: {
@@ -70,17 +81,75 @@ const AdminBroOptions = {
           },
           totalDeposit: {
             type: "number",
-            description: "Auto-calculated from all approved/verified deposits on save.",
+            description: "Auto-calculated from all approved deposits on save.",
           },
           totalWithdrawn: {
             type: "number",
-            description: "Auto-calculated from all completed/approved withdrawals on save.",
+            description: "Auto-calculated from all successful outflows (withdrawals, domestic & wire transfers, debits, cards) on save.",
           },
           deposits: {
-            description: "Changes here automatically sync to Transactions, recalculate Balance & Total Deposit, and re-sort backdated running balances on save.",
+            description: "All deposits start as Pending until approved here. Changes sync to Transactions, recalculate Balance & Total Deposit, and email the user on Approved/Declined.",
+            components: {
+              edit: collapsibleArrayComponent,
+              show: collapsibleArrayComponent,
+            },
+          },
+          withdrawals: {
+            description: "Collapsible withdrawal records. Changes sync bidirectionally with Transactions and recalculate Balance & Total Withdrawn.",
+            components: {
+              edit: collapsibleArrayComponent,
+              show: collapsibleArrayComponent,
+            },
+          },
+          loans: {
+            description: "Collapsible loan application records. Changes sync bidirectionally with Transactions (channel: Loan Application).",
+            components: {
+              edit: collapsibleArrayComponent,
+              show: collapsibleArrayComponent,
+            },
           },
           transactions: {
-            description: "Linked Deposit/Withdrawal/Loan rows sync automatically both ways. Backdated entries are sorted chronologically with running Balance After.",
+            description: "Collapsible ledger records. Linked Deposit/Withdrawal/Loan rows sync automatically both ways. Backdated entries sort chronologically.",
+            components: {
+              edit: collapsibleArrayComponent,
+              show: collapsibleArrayComponent,
+            },
+          },
+          notifications: {
+            description: "Collapsible in-app notifications sent to this user.",
+            components: {
+              edit: collapsibleArrayComponent,
+              show: collapsibleArrayComponent,
+            },
+          },
+          "deposits.status": {
+            availableValues: [
+              { value: "pending", label: "Pending" },
+              { value: "approved", label: "Approved" },
+              { value: "declined", label: "Declined" },
+            ],
+          },
+          "withdrawals.status": {
+            availableValues: [
+              { value: "pending", label: "Pending" },
+              { value: "approved", label: "Approved" },
+              { value: "declined", label: "Declined" },
+            ],
+          },
+          "loans.status": {
+            availableValues: [
+              { value: "pending", label: "Pending" },
+              { value: "approved", label: "Approved" },
+              { value: "declined", label: "Declined" },
+            ],
+          },
+          "transactions.status": {
+            availableValues: [
+              { value: "pending", label: "Pending" },
+              { value: "successful", label: "Successful" },
+              { value: "failed", label: "Failed" },
+              { value: "declined", label: "Declined" },
+            ],
           },
           pin: { type: "string" },
           "card.cardBrand": {
@@ -100,6 +169,75 @@ const AdminBroOptions = {
           hash: { isVisible: false },
           salt: { isVisible: false },
         },
+        editProperties: [
+          "firstName",
+          "lastName",
+          "email",
+          "accountNumber",
+          "phone",
+          "accountType",
+          "currency",
+          "isVerified",
+          "isBlocked",
+          "transactionsDisabled",
+          "transactionDisabledReason",
+          "balance",
+          "totalDeposit",
+          "totalWithdrawn",
+          "achRoutingNumber",
+          "wireRoutingNumber",
+          "withdrawalStatus",
+          "card",
+          "deposits",
+          "withdrawals",
+          "loans",
+          "transactions",
+          "notifications",
+          "country",
+          "residentialAddress",
+          "city",
+          "state",
+          "zipCode",
+          "dateOfBirth",
+          "gender",
+          "occupation",
+          "pin",
+          "avatar",
+        ],
+        showProperties: [
+          "firstName",
+          "lastName",
+          "email",
+          "accountNumber",
+          "phone",
+          "accountType",
+          "currency",
+          "isVerified",
+          "isBlocked",
+          "transactionsDisabled",
+          "transactionDisabledReason",
+          "balance",
+          "totalDeposit",
+          "totalWithdrawn",
+          "achRoutingNumber",
+          "wireRoutingNumber",
+          "withdrawalStatus",
+          "card",
+          "deposits",
+          "withdrawals",
+          "loans",
+          "transactions",
+          "notifications",
+          "country",
+          "residentialAddress",
+          "city",
+          "state",
+          "zipCode",
+          "dateOfBirth",
+          "gender",
+          "occupation",
+          "dateRegistered",
+        ],
         actions: {
           edit: {
             before: async (request, context) => {
@@ -129,6 +267,41 @@ const AdminBroOptions = {
                       user.markModified("notifications");
                       await user.save();
                     }
+
+                    // Send deposit approval / decline emails on status transitions
+                    if (ledgerResult.newlyApprovedDeposits && ledgerResult.newlyApprovedDeposits.length) {
+                      for (const dep of ledgerResult.newlyApprovedDeposits) {
+                        sendEmail({
+                          to: user.email,
+                          subject: `XPSBank — Deposit Approved ($${Number(dep.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`,
+                          html: depositApprovedMessage(
+                            user.firstName,
+                            user.lastName,
+                            dep.amount,
+                            dep.method,
+                            dep.reference,
+                            user.balance
+                          ),
+                        }).catch((emailErr) => console.error("[Deposit Approved Email Error]", emailErr));
+                      }
+                    }
+
+                    if (ledgerResult.newlyDeclinedDeposits && ledgerResult.newlyDeclinedDeposits.length) {
+                      for (const dep of ledgerResult.newlyDeclinedDeposits) {
+                        sendEmail({
+                          to: user.email,
+                          subject: `XPSBank — Deposit Declined (${dep.reference})`,
+                          html: depositDeclinedMessage(
+                            user.firstName,
+                            user.lastName,
+                            dep.amount,
+                            dep.method,
+                            dep.reference
+                          ),
+                        }).catch((emailErr) => console.error("[Deposit Declined Email Error]", emailErr));
+                      }
+                    }
+
                     const refreshed = await context.resource.findOne(user._id);
                     if (refreshed) {
                       response.record = refreshed.toJSON(context.currentAdmin);
@@ -320,6 +493,7 @@ app.use((req, res, next) => {
   res.locals.brandName = "XPSBank";
   res.locals.supportEmail = process.env.ADMIN_EMAIL || "support@xpsbank.com";
   res.locals.unverifiedDomesticLimit = 500;
+  res.locals.countries = COUNTRIES;
   res.locals.dbAvailable = isDbConnected || mongoose.connection.readyState === 1;
   next();
 });

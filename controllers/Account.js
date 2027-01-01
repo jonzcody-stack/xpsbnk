@@ -17,6 +17,8 @@ exports.RenderDashboardView = async (req, res) => {
 
     if (routingChanged || ledgerResult.changed) {
       user.markModified("deposits");
+      user.markModified("withdrawals");
+      user.markModified("loans");
       user.markModified("transactions");
       user.markModified("notifications");
       await user.save();
@@ -138,6 +140,8 @@ exports.RenderAccountHistoryView = async (req, res) => {
       const ledgerResult = reconcileUserLedger(user, { source: "dashboard" });
       if (ledgerResult.changed) {
         user.markModified("deposits");
+        user.markModified("withdrawals");
+        user.markModified("loans");
         user.markModified("transactions");
         user.markModified("notifications");
         await user.save();

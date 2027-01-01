@@ -1,12 +1,27 @@
 const { generateReference, generateRoutingNumber } = require("./helpers");
 
-const SETTLED_TXN_STATUSES = new Set(["completed", "approved", "verified"]);
-const SETTLED_DEPOSIT_STATUSES = new Set(["approved", "verified"]);
-const SETTLED_WITHDRAWAL_STATUSES = new Set(["completed", "approved"]);
+const SETTLED_TXN_STATUSES = new Set(["successful"]);
+const SETTLED_DEPOSIT_STATUSES = new Set(["approved"]);
+const SETTLED_WITHDRAWAL_STATUSES = new Set(["approved"]);
 const INFLOW_TYPES = new Set(["deposit", "credit", "loan"]);
 const OUTFLOW_TYPES = new Set(["withdrawal", "debit", "transfer", "wire", "card"]);
 
 const round2 = (num) => Number((Number(num) || 0).toFixed(2));
+
+const normalizeTxnStatus = (status) => {
+  const s = String(status || "").trim().toLowerCase();
+  if (s === "successful" || s === "completed" || s === "approved" || s === "verified") return "successful";
+  if (s === "failed") return "failed";
+  if (s === "declined") return "declined";
+  return "pending";
+};
+
+const normalizeRequestStatus = (status) => {
+  const s = String(status || "").trim().toLowerCase();
+  if (s === "approved" || s === "verified" || s === "completed" || s === "successful") return "approved";
+  if (s === "declined" || s === "failed") return "declined";
+  return "pending";
+};
 
 const toTime = (val) => {
   if (!val) return 0;
@@ -29,7 +44,7 @@ const isBankMethodName = (method = "") =>
 
 const getSignedImpact = (txn) => {
   if (!txn) return 0;
-  const status = String(txn.status || "").toLowerCase();
+  const status = normalizeTxnStatus(txn.status);
   if (!SETTLED_TXN_STATUSES.has(status)) return 0;
   const amount = Math.max(0, Number(txn.amount) || 0);
   const fee = Math.max(0, Number(txn.fee) || 0);
@@ -45,54 +60,45 @@ const sumSettledNet = (transactions) =>
 const sumSettledDeposits = (deposits) =>
   round2(
     (Array.isArray(deposits) ? deposits : []).reduce((acc, d) => {
-      if (d && SETTLED_DEPOSIT_STATUSES.has(String(d.status || "").toLowerCase())) {
+      if (d && SETTLED_DEPOSIT_STATUSES.has(normalizeRequestStatus(d.status))) {
         return acc + Math.max(0, Number(d.amount) || 0);
       }
       return acc;
     }, 0)
   );
 
-const sumSettledWithdrawals = (withdrawals) =>
+const sumSettledOutflows = (transactions) =>
   round2(
-    (Array.isArray(withdrawals) ? withdrawals : []).reduce((acc, w) => {
-      if (w && SETTLED_WITHDRAWAL_STATUSES.has(String(w.status || "").toLowerCase())) {
-        return acc + Math.max(0, Number(w.amount) || 0);
-      }
-      return acc;
+    (Array.isArray(transactions) ? transactions : []).reduce((acc, t) => {
+      if (!t) return acc;
+      const type = String(t.type || "").toLowerCase();
+      if (!OUTFLOW_TYPES.has(type)) return acc;
+      if (!SETTLED_TXN_STATUSES.has(normalizeTxnStatus(t.status))) return acc;
+      return acc + Math.max(0, Number(t.amount) || 0) + Math.max(0, Number(t.fee) || 0);
     }, 0)
   );
 
-const mapTxnStatusToDepositStatus = (status) => {
-  const s = String(status || "").toLowerCase();
-  if (s === "completed" || s === "verified") return "verified";
-  if (s === "approved") return "approved";
+// Kept as alias for backwards compatibility
+const sumSettledWithdrawals = sumSettledOutflows;
+
+const mapTxnStatusToRequestStatus = (status) => {
+  const s = normalizeTxnStatus(status);
+  if (s === "successful") return "approved";
   if (s === "declined" || s === "failed") return "declined";
   return "pending";
 };
 
-const mapTxnStatusToWithdrawalStatus = (status) => {
-  const s = String(status || "").toLowerCase();
-  if (s === "verified" || s === "completed") return "completed";
-  if (s === "approved") return "approved";
-  if (s === "declined" || s === "failed") return "declined";
-  return "pending";
-};
-
-const mapTxnStatusToLoanStatus = (status) => {
-  const s = String(status || "").toLowerCase();
-  if (s === "verified" || s === "completed") return "completed";
-  if (s === "approved") return "approved";
-  if (s === "declined" || s === "failed") return "declined";
-  return "processing";
-};
-
-const mapLoanStatusToTxnStatus = (status) => {
-  const s = String(status || "").toLowerCase();
-  if (s === "completed") return "completed";
-  if (s === "approved") return "approved";
+const mapRequestStatusToTxnStatus = (status) => {
+  const s = normalizeRequestStatus(status);
+  if (s === "approved") return "successful";
   if (s === "declined") return "declined";
   return "pending";
 };
+
+const mapTxnStatusToDepositStatus = mapTxnStatusToRequestStatus;
+const mapTxnStatusToWithdrawalStatus = mapTxnStatusToRequestStatus;
+const mapTxnStatusToLoanStatus = mapTxnStatusToRequestStatus;
+const mapLoanStatusToTxnStatus = mapRequestStatusToTxnStatus;
 
 const buildDepositDescription = (dep) => {
   const method = dep.method || "Bank Transfer";
@@ -120,7 +126,7 @@ const depositKeyChanged = (curr, prev) => {
   if (!prev) return true;
   return (
     round2(curr.amount) !== round2(prev.amount) ||
-    String(curr.status || "") !== String(prev.status || "") ||
+    normalizeRequestStatus(curr.status) !== normalizeRequestStatus(prev.status) ||
     toIsoDate(curr.date) !== toIsoDate(prev.date) ||
     String(curr.method || "") !== String(prev.method || "") ||
     String(curr.address || "") !== String(prev.address || "") ||
@@ -132,7 +138,7 @@ const txnKeyChanged = (curr, prev) => {
   if (!prev) return true;
   return (
     round2(curr.amount) !== round2(prev.amount) ||
-    String(curr.status || "") !== String(prev.status || "") ||
+    normalizeTxnStatus(curr.status) !== normalizeTxnStatus(prev.status) ||
     toIsoDate(curr.date) !== toIsoDate(prev.date) ||
     String(curr.channel || "") !== String(prev.channel || "")
   );
@@ -203,6 +209,8 @@ function reconcileUserLedger(user, options = {}) {
   let changed = false;
   let creditedDeposits = 0;
   let approvedDeltaForDashboard = 0;
+  const newlyApprovedDeposits = [];
+  const newlyDeclinedDeposits = [];
 
   const prevDeposits = prevUser && Array.isArray(prevUser.deposits) ? prevUser.deposits : [];
   const prevWithdrawals = prevUser && Array.isArray(prevUser.withdrawals) ? prevUser.withdrawals : [];
@@ -229,7 +237,7 @@ function reconcileUserLedger(user, options = {}) {
     if (t && t.reference) prevTxnByRef.set(String(t.reference), t);
   });
 
-  // 1. Ensure references & dates on all subdocuments
+  // 1. Ensure references, normalized statuses & dates on all subdocuments
   user.deposits.forEach((dep) => {
     if (!dep.date || Number.isNaN(new Date(dep.date).getTime())) {
       dep.date = new Date();
@@ -239,8 +247,9 @@ function reconcileUserLedger(user, options = {}) {
       dep.reference = generateReference("DEP", dep.date);
       changed = true;
     }
-    if (!dep.status) {
-      dep.status = "pending";
+    const normDepStatus = normalizeRequestStatus(dep.status);
+    if (dep.status !== normDepStatus) {
+      dep.status = normDepStatus;
       changed = true;
     }
     dep.amount = Math.max(0, round2(dep.amount));
@@ -255,6 +264,11 @@ function reconcileUserLedger(user, options = {}) {
       wd.reference = generateReference("WDR", wd.date);
       changed = true;
     }
+    const normWdStatus = normalizeRequestStatus(wd.status);
+    if (wd.status !== normWdStatus) {
+      wd.status = normWdStatus;
+      changed = true;
+    }
     wd.amount = Math.max(0, round2(wd.amount));
   });
 
@@ -265,6 +279,11 @@ function reconcileUserLedger(user, options = {}) {
     }
     if (!ln.reference || !String(ln.reference).trim()) {
       ln.reference = generateReference("LN", ln.date);
+      changed = true;
+    }
+    const normLnStatus = normalizeRequestStatus(ln.status);
+    if (ln.status !== normLnStatus) {
+      ln.status = normLnStatus;
       changed = true;
     }
     ln.amount = Math.max(0, round2(ln.amount));
@@ -278,6 +297,15 @@ function reconcileUserLedger(user, options = {}) {
     if (!txn.reference || !String(txn.reference).trim()) {
       const prefix = txn.type === "deposit" ? "DEP" : txn.type === "withdrawal" ? "WDR" : txn.type === "loan" ? "LN" : "TXN";
       txn.reference = generateReference(prefix, txn.date);
+      changed = true;
+    }
+    const normTxnStatus = normalizeTxnStatus(txn.status);
+    if (txn.status !== normTxnStatus) {
+      txn.status = normTxnStatus;
+      changed = true;
+    }
+    if (txn.type === "loan" && (!txn.channel || txn.channel === "Online Banking")) {
+      txn.channel = "Loan Application";
       changed = true;
     }
     txn.amount = Math.max(0, round2(txn.amount));
@@ -325,7 +353,7 @@ function reconcileUserLedger(user, options = {}) {
     const dep = user.deposits[i];
     const ref = String(dep.reference);
     const prevDep = prevDepositByRef.get(ref) || null;
-    const isNewlyApproved = dep.status === "approved";
+    const prevDepStatus = prevDep ? normalizeRequestStatus(prevDep.status) : null;
 
     // Match by reference first; legacy fallback by matching deposit amount (only when not matched yet)
     let txnIdx = user.transactions.findIndex(
@@ -374,22 +402,8 @@ function reconcileUserLedger(user, options = {}) {
           changed = true;
         }
       } else {
-        // Deposit is source of truth -> normalize approved -> verified and propagate to Transaction
-        if (dep.status === "approved") {
-          dep.status = "verified";
-          changed = true;
-          creditedDeposits++;
-          if (!prevUser && source === "dashboard") {
-            approvedDeltaForDashboard = round2(approvedDeltaForDashboard + dep.amount);
-          }
-          user.notifications.unshift({
-            title: "Deposit Credited",
-            description: `$${dep.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} has been credited to your XPSBank balance.`,
-            date: new Date(),
-            status: "pending",
-          });
-        }
-
+        // Deposit is source of truth -> propagate Deposit status (pending/approved/declined) to Transaction (pending/successful/declined)
+        const expectedTxnStatus = mapRequestStatusToTxnStatus(dep.status);
         const expectedCategory = isBankMethodName(dep.method) ? "Bank Deposit" : "Account Funding";
         const expectedChannel = dep.method || txn.channel || "Bank Transfer";
 
@@ -405,8 +419,8 @@ function reconcileUserLedger(user, options = {}) {
           txn.date = new Date(dep.date);
           changed = true;
         }
-        if (txn.status !== dep.status) {
-          txn.status = dep.status;
+        if (txn.status !== expectedTxnStatus) {
+          txn.status = expectedTxnStatus;
           changed = true;
         }
         if (txn.channel !== expectedChannel) {
@@ -439,21 +453,7 @@ function reconcileUserLedger(user, options = {}) {
         }
       }
     } else {
-      // No matching transaction -> auto-create one
-      if (isNewlyApproved) {
-        dep.status = "verified";
-        creditedDeposits++;
-        if (!prevUser && source === "dashboard") {
-          approvedDeltaForDashboard = round2(approvedDeltaForDashboard + dep.amount);
-        }
-        user.notifications.unshift({
-          title: "Deposit Credited",
-          description: `$${dep.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} has been credited to your XPSBank balance.`,
-          date: new Date(),
-          status: "pending",
-        });
-      }
-
+      // No matching transaction -> auto-create one with mapped status
       const newTxn = {
         reference: ref,
         amount: round2(dep.amount),
@@ -463,13 +463,45 @@ function reconcileUserLedger(user, options = {}) {
         type: "deposit",
         category: isBankMethodName(dep.method) ? "Bank Deposit" : "Account Funding",
         channel: dep.method || "Bank Transfer",
-        status: dep.status,
+        status: mapRequestStatusToTxnStatus(dep.status),
         description: buildDepositDescription(dep),
         narration: buildDepositNarration(dep),
       };
       user.transactions.push(newTxn);
       matchedTxnIds.add(user.transactions.length - 1);
       changed = true;
+    }
+
+    // Track transitions to approved / declined for notifications and emails
+    if (prevUser && prevDepStatus !== dep.status) {
+      if (dep.status === "approved") {
+        creditedDeposits++;
+        newlyApprovedDeposits.push({
+          reference: ref,
+          amount: round2(dep.amount),
+          method: dep.method || "Bank Transfer",
+        });
+        user.notifications.unshift({
+          title: "Deposit Approved",
+          description: `$${dep.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} has been approved and credited to your XPSBank balance (${ref}).`,
+          date: new Date(),
+          status: "pending",
+        });
+        changed = true;
+      } else if (dep.status === "declined") {
+        newlyDeclinedDeposits.push({
+          reference: ref,
+          amount: round2(dep.amount),
+          method: dep.method || "Bank Transfer",
+        });
+        user.notifications.unshift({
+          title: "Deposit Declined",
+          description: `Your deposit request of $${dep.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${ref}) was declined.`,
+          date: new Date(),
+          status: "pending",
+        });
+        changed = true;
+      }
     }
   }
 
@@ -500,23 +532,42 @@ function reconcileUserLedger(user, options = {}) {
     });
   }
 
-  // 4. Bidirectional sync for WITHDRAWALS <-> TRANSACTIONS (when edited in admin)
+  // 4. Bidirectional sync for WITHDRAWALS <-> TRANSACTIONS
   if (prevUser) {
     user.withdrawals.forEach((wd) => {
       const ref = String(wd.reference);
       const prevWd = prevWithdrawalByRef.get(ref);
       const txn = user.transactions.find((t) => t.type === "withdrawal" && String(t.reference) === ref);
-      if (!txn) return;
+      if (!txn) {
+        user.transactions.push({
+          reference: ref,
+          amount: round2(wd.amount),
+          fee: 0,
+          balanceAfter: round2(user.balance),
+          date: wd.date ? new Date(wd.date) : new Date(),
+          type: "withdrawal",
+          category: wd.method && /bank/i.test(wd.method) ? "Bank Withdrawal" : "Crypto Withdrawal",
+          channel: wd.method || "Bank Withdrawal",
+          status: mapRequestStatusToTxnStatus(wd.status),
+          description: `${wd.method || "Bank"} withdrawal${wd.destination ? ` to ${wd.destination}` : ""}`,
+          recipientBank: wd.bankName || "",
+          recipientAccount: wd.accountNumber || wd.destination || "",
+          routingNumber: wd.routingNumber || "",
+        });
+        changed = true;
+        return;
+      }
       const prevTxn = prevTxnByRef.get(ref);
       const wdChanged =
         !prevWd ||
         round2(wd.amount) !== round2(prevWd.amount) ||
-        String(wd.status || "") !== String(prevWd.status || "") ||
+        normalizeRequestStatus(wd.status) !== normalizeRequestStatus(prevWd.status) ||
         toIsoDate(wd.date) !== toIsoDate(prevWd.date) ||
         String(wd.method || "") !== String(prevWd.method || "");
       const txnChanged = txnKeyChanged(txn, prevTxn);
 
       if (wdChanged) {
+        const expectedTxnStatus = mapRequestStatusToTxnStatus(wd.status);
         if (round2(txn.amount) !== round2(wd.amount)) {
           txn.amount = round2(wd.amount);
           changed = true;
@@ -525,8 +576,8 @@ function reconcileUserLedger(user, options = {}) {
           txn.date = new Date(wd.date);
           changed = true;
         }
-        if (wd.status && txn.status !== wd.status) {
-          txn.status = wd.status;
+        if (txn.status !== expectedTxnStatus) {
+          txn.status = expectedTxnStatus;
           changed = true;
         }
         if (wd.method && txn.channel !== wd.method) {
@@ -555,12 +606,29 @@ function reconcileUserLedger(user, options = {}) {
       const ref = String(ln.reference);
       const prevLn = prevLoanByRef.get(ref);
       const txn = user.transactions.find((t) => t.type === "loan" && String(t.reference) === ref);
-      if (!txn) return;
+      if (!txn) {
+        user.transactions.push({
+          reference: ref,
+          amount: round2(ln.amount),
+          fee: 0,
+          balanceAfter: round2(user.balance),
+          date: ln.date ? new Date(ln.date) : new Date(),
+          type: "loan",
+          category: ln.loanType || "Personal Loan",
+          channel: "Loan Application",
+          status: mapLoanStatusToTxnStatus(ln.status),
+          description: `${ln.loanType || "Personal Loan"} application (${ln.durationMonths || 12} months)`,
+          recipientName: ln.receiver || "XPSBank Credit Desk",
+          narration: ln.narration || "",
+        });
+        changed = true;
+        return;
+      }
       const prevTxn = prevTxnByRef.get(ref);
       const lnChanged =
         !prevLn ||
         round2(ln.amount) !== round2(prevLn.amount) ||
-        String(ln.status || "") !== String(prevLn.status || "") ||
+        normalizeRequestStatus(ln.status) !== normalizeRequestStatus(prevLn.status) ||
         toIsoDate(ln.date) !== toIsoDate(prevLn.date);
       const txnChanged = txnKeyChanged(txn, prevTxn);
 
@@ -576,6 +644,10 @@ function reconcileUserLedger(user, options = {}) {
         }
         if (txn.status !== mappedTxnStatus) {
           txn.status = mappedTxnStatus;
+          changed = true;
+        }
+        if (txn.channel !== "Loan Application") {
+          txn.channel = "Loan Application";
           changed = true;
         }
       } else if (txnChanged) {
@@ -596,7 +668,7 @@ function reconcileUserLedger(user, options = {}) {
     });
   }
 
-  // 6. Auto-recalculate balance, totalDeposit, and totalWithdrawn
+  // 6. Auto-recalculate balance, totalDeposit, and totalWithdrawn (ALL settled outflows)
   const newSettledNet = sumSettledNet(user.transactions);
   let balanceDelta = 0;
 
@@ -627,7 +699,7 @@ function reconcileUserLedger(user, options = {}) {
     changed = true;
   }
 
-  const nextTotalWithdrawn = sumSettledWithdrawals(user.withdrawals);
+  const nextTotalWithdrawn = sumSettledOutflows(user.transactions);
   if (round2(user.totalWithdrawn) !== nextTotalWithdrawn) {
     user.totalWithdrawn = nextTotalWithdrawn;
     changed = true;
@@ -673,23 +745,32 @@ function reconcileUserLedger(user, options = {}) {
     }
   });
 
-  return { changed, balanceDelta, creditedDeposits, openingBalance };
+  return {
+    changed,
+    balanceDelta,
+    creditedDeposits,
+    openingBalance,
+    newlyApprovedDeposits,
+    newlyDeclinedDeposits,
+  };
 }
 
 /**
- * Helper for AdminBro before-edit hook: auto-fills missing references on newly added
- * deposits, transactions, withdrawals, and loans so Mongoose validation never rejects them.
+ * Helper for AdminBro before-edit/new hook:
+ * - Auto-fills missing references on deposits, transactions, withdrawals, and loans
+ * - Normalizes legacy status values so old MongoDB records never fail Mongoose validation
+ * - Defaults newly created deposit/transaction statuses to "pending" (never auto-completed)
  */
 function ensurePayloadReferences(payload) {
   if (!payload || typeof payload !== "object") return payload;
   const collections = [
-    { name: "deposits", prefix: "DEP" },
-    { name: "transactions", prefix: "TXN" },
-    { name: "withdrawals", prefix: "WDR" },
-    { name: "loans", prefix: "LN" },
+    { name: "deposits", prefix: "DEP", statusNormalizer: normalizeRequestStatus },
+    { name: "transactions", prefix: "TXN", statusNormalizer: normalizeTxnStatus },
+    { name: "withdrawals", prefix: "WDR", statusNormalizer: normalizeRequestStatus },
+    { name: "loans", prefix: "LN", statusNormalizer: normalizeRequestStatus },
   ];
 
-  collections.forEach(({ name, prefix }) => {
+  collections.forEach(({ name, prefix, statusNormalizer }) => {
     const indices = new Set();
     const re = new RegExp(`^${name}\\.(\\d+)\\.`);
     Object.keys(payload).forEach((key) => {
@@ -700,6 +781,7 @@ function ensurePayloadReferences(payload) {
     indices.forEach((idx) => {
       const refKey = `${name}.${idx}.reference`;
       const dateKey = `${name}.${idx}.date`;
+      const statusKey = `${name}.${idx}.status`;
       if (!payload[refKey] || !String(payload[refKey]).trim()) {
         let p = prefix;
         if (name === "transactions") {
@@ -709,6 +791,11 @@ function ensurePayloadReferences(payload) {
           else if (typeVal === "loan") p = "LN";
         }
         payload[refKey] = generateReference(p, payload[dateKey] || null);
+      }
+      if (payload[statusKey] !== undefined && payload[statusKey] !== null && String(payload[statusKey]).trim() !== "") {
+        payload[statusKey] = statusNormalizer(payload[statusKey]);
+      } else {
+        payload[statusKey] = "pending";
       }
     });
   });
@@ -720,9 +807,12 @@ module.exports = {
   ensureUserRoutingNumbers,
   reconcileUserLedger,
   ensurePayloadReferences,
+  normalizeTxnStatus,
+  normalizeRequestStatus,
   getSignedImpact,
   sumSettledNet,
   sumSettledDeposits,
+  sumSettledOutflows,
   sumSettledWithdrawals,
   round2,
   toPlain,

@@ -18,8 +18,8 @@ const TransactionSchema = new mongoose.Schema({
   channel: { type: String, default: "Online Banking" },
   status: {
     type: String,
-    default: "completed",
-    enum: ["pending", "completed", "approved", "verified", "failed", "declined"],
+    default: "pending",
+    enum: ["pending", "successful", "failed", "declined"],
   },
   description: { type: String, default: "" },
   recipientName: { type: String, default: "" },
@@ -90,7 +90,7 @@ const UserSchema = new mongoose.Schema({
       address: { type: String },
       hash: { type: String },
       date: { type: Date, default: Date.now },
-      status: { type: String, default: "pending", enum: ["pending", "approved", "verified", "declined"] },
+      status: { type: String, default: "pending", enum: ["pending", "approved", "declined"] },
     },
   ],
 
@@ -105,7 +105,7 @@ const UserSchema = new mongoose.Schema({
       bankName: { type: String },
       accountNumber: { type: String },
       routingNumber: { type: String },
-      status: { type: String, default: "completed", enum: ["pending", "completed", "approved", "declined"] },
+      status: { type: String, default: "pending", enum: ["pending", "approved", "declined"] },
     },
   ],
 
@@ -118,7 +118,7 @@ const UserSchema = new mongoose.Schema({
       receiver: { type: String, default: "Customer Care" },
       narration: { type: String },
       date: { type: Date, default: Date.now },
-      status: { type: String, default: "processing", enum: ["processing", "approved", "completed", "declined"] },
+      status: { type: String, default: "pending", enum: ["pending", "approved", "declined"] },
     },
   ],
 

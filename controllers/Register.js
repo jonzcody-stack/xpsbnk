@@ -235,23 +235,35 @@ exports.ResendVerificationEmail = async (req, res) => {
       req.flash("success", `Verification link sent to ${user.email}.`);
     } else {
       const verifyUrl = `${getBaseUrl(req)}/verify-email/?token=${encodeURIComponent(token)}`;
-      if (result.unverifiedSender) {
+      if (result.reason === "smtp_key_instead_of_api_key") {
+        console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
+        req.flash(
+          "warning",
+          "Brevo is misconfigured: BREVO_API_KEY must be a v3 API key (xkeysib-...), not an SMTP key (xsmtpsib-...)."
+        );
+      } else if (result.ipBlocked) {
+        console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
+        req.flash(
+          "warning",
+          "Brevo blocked the request due to Authorised IPs restriction. Disable IP restriction in Brevo Security settings and retry."
+        );
+      } else if (result.unverifiedSender) {
         console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
         req.flash(
           "warning",
           `Sender email (${result.senderEmail || "your configured sender"}) is not yet verified in Brevo. Verify it in your Brevo dashboard under Senders & IP, then try again.`
         );
-      } else if (result.unverifiedDomain) {
+      } else if (result.authError) {
         console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
         req.flash(
           "warning",
-          `Resend is currently in testing mode (only sends to ${result.allowedTestEmail || "your Resend account email"}). Configure BREVO_API_KEY + BREVO_SENDER_EMAIL for a single verified Gmail sender, or verify a domain in Resend.`
+          "Brevo rejected the API key (HTTP 401). Please verify BREVO_API_KEY and Authorised IPs in your Brevo dashboard."
         );
       } else if (result.fallback) {
         console.warn(`[XPSBank Verification URL for ${user.email}]: ${verifyUrl}`);
         req.flash(
           "warning",
-          "Email service is not configured yet. Add BREVO_API_KEY and BREVO_SENDER_EMAIL (or RESEND_API_KEY) in Render environment variables."
+          "Email service is not configured yet. Add BREVO_API_KEY and BREVO_SENDER_EMAIL in Render environment variables."
         );
       } else {
         console.error(`[XPSBank Resend Verification Failed for ${user.email}]: ${result.error || "Unknown error"}`);

@@ -35,7 +35,7 @@ async function syncApprovedCard(user) {
   if (Array.isArray(user.transactions)) {
     user.transactions.forEach((txn) => {
       if (txn.type === "card" && txn.status === "pending") {
-        txn.status = "completed";
+        txn.status = "successful";
         txn.description = `Approved ${String(user.card.cardBrand || "visa").toUpperCase()} virtual card ending ${String(user.card.cardNumber).slice(-4)}`;
         changed = true;
       }

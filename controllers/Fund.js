@@ -170,7 +170,7 @@ exports.FundAccountLogic = async (req, res) => {
 
     req.flash(
       "success",
-      `Deposit request of $${amount.toLocaleString()} via ${method} submitted (Ref: ${reference}). It will be credited upon confirmation.`
+      `Deposit request of $${amount.toLocaleString()} via ${method} submitted (Ref: ${reference}). Status is Pending until approved by an administrator.`
     );
     return res.redirect("/account/history");
   } catch (err) {

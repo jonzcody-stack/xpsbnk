@@ -106,7 +106,18 @@
         </div>
         <div class="xps-field">
           <label for="country" class="block text-xs font-semibold mb-1">Country <span class="text-rose-400">*</span></label>
-          <input id="country" name="data[country]" type="text" required value="<%= currentUser.country %>" class="xps-input" />
+          <% const currentCountry = String(currentUser.country || '').trim(); %>
+          <% const countryList = Array.isArray(countries) ? countries : []; %>
+          <select id="country" name="data[country]" required class="xps-input">
+            <option value="">Select</option>
+            <% if (currentCountry && !countryList.includes(currentCountry) && currentCountry !== 'Other') { %>
+              <option value="<%= currentCountry %>" selected><%= currentCountry %></option>
+            <% } %>
+            <% countryList.forEach(function(c) { %>
+              <option value="<%= c %>" <%= currentCountry === c ? 'selected' : '' %>><%= c %></option>
+            <% }); %>
+            <option value="Other" <%= currentCountry === 'Other' ? 'selected' : '' %>>Other</option>
+          </select>
         </div>
       </div>
 

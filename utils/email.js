@@ -1,29 +1,8 @@
 const https = require("https");
-const { Resend } = require("resend");
 
 const BRAND_NAME = "XPSBank";
 const BRAND_DOMAIN = "xpsbank.com";
 const SUPPORT_EMAIL = process.env.ADMIN_EMAIL || "support@xpsbank.com";
-const DEFAULT_FROM = process.env.RESEND_FROM_EMAIL || `${BRAND_NAME} <onboarding@resend.dev>`;
-
-let resendClient = null;
-let cachedResendKey = null;
-function getResendClient() {
-  const apiKey = process.env.RESEND_API_KEY ? process.env.RESEND_API_KEY.trim() : "";
-  if (!apiKey) {
-    return null;
-  }
-  if (!resendClient || cachedResendKey !== apiKey) {
-    resendClient = new Resend(apiKey);
-    cachedResendKey = apiKey;
-  }
-  return resendClient;
-}
-
-function getFromEmail() {
-  const configured = process.env.RESEND_FROM_EMAIL ? process.env.RESEND_FROM_EMAIL.trim() : "";
-  return configured || DEFAULT_FROM;
-}
 
 function parseSender(raw, defaultName = BRAND_NAME) {
   if (!raw || typeof raw !== "string") return null;
@@ -46,14 +25,10 @@ function getBrevoSender() {
   if (brevoRaw) {
     return parseSender(brevoRaw, nameOverride);
   }
-  const resendRaw = process.env.RESEND_FROM_EMAIL ? process.env.RESEND_FROM_EMAIL.trim() : "";
-  if (resendRaw && !resendRaw.toLowerCase().includes("onboarding@resend.dev")) {
-    return parseSender(resendRaw, nameOverride);
-  }
   return null;
 }
 
-function postJsonHttps({ hostname, path, headers, body, timeoutMs = 8000 }) {
+function postJsonHttps({ hostname, path, headers, body, timeoutMs = 12000 }) {
   return new Promise((resolve, reject) => {
     const payload = JSON.stringify(body);
     const req = https.request(
@@ -99,10 +74,28 @@ function postJsonHttps({ hostname, path, headers, body, timeoutMs = 8000 }) {
 }
 
 async function sendViaBrevo({ apiKey, recipients, subject, html, text = "" }) {
+  if (apiKey.startsWith("xsmtpsib-")) {
+    console.error(
+      `[XPSBank Brevo Error] BREVO_API_KEY starts with "xsmtpsib-" (SMTP key). Use a Brevo v3 API key starting with "xkeysib-" from Brevo → SMTP & API → API Keys.`
+    );
+    return {
+      ok: false,
+      provider: "brevo",
+      reason: "smtp_key_instead_of_api_key",
+      error: "BREVO_API_KEY must be a v3 API key (xkeysib-), not an SMTP key (xsmtpsib-).",
+    };
+  }
+
   const sender = getBrevoSender();
   if (!sender) {
     console.warn(`[XPSBank Email Fallback] BREVO_API_KEY is set, but BREVO_SENDER_EMAIL is missing or invalid. Skipped sending "${subject}" to ${recipients.join(", ")}`);
-    return { ok: false, provider: "brevo", fallback: true, error: "BREVO_SENDER_EMAIL not configured" };
+    return {
+      ok: false,
+      provider: "brevo",
+      fallback: true,
+      reason: "missing_sender",
+      error: "BREVO_SENDER_EMAIL not configured",
+    };
   }
 
   try {
@@ -119,7 +112,7 @@ async function sendViaBrevo({ apiKey, recipients, subject, html, text = "" }) {
       path: "/v3/smtp/email",
       headers: { "api-key": apiKey },
       body: payload,
-      timeoutMs: 8000,
+      timeoutMs: 12000,
     });
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -131,21 +124,32 @@ async function sendViaBrevo({ apiKey, recipients, subject, html, text = "" }) {
       `Brevo API returned HTTP ${response.statusCode}`;
     const isUnverifiedSender =
       /sender/i.test(msg) && /(not\s+valid|not\s+verified|unverified|does\s+not\s+exist|not\s+activated)/i.test(msg);
+    const isIpBlocked = /unrecognised ip|unauthorized ip|authorised ip|authorized ip|ip address/i.test(msg);
+    const isAuthError = response.statusCode === 401;
+
+    let reason = "api_error";
+    if (isIpBlocked) reason = "ip_blocked";
+    else if (isUnverifiedSender) reason = "unverified_sender";
+    else if (isAuthError) reason = "auth_error";
 
     console.error(
-      `[XPSBank Brevo Error] status=${response.statusCode} code=${response.body?.code || "n/a"} from=${sender.email}: ${msg}`
+      `[XPSBank Brevo Error] status=${response.statusCode} code=${response.body?.code || "n/a"} reason=${reason} from=${sender.email}: ${msg}`
     );
     return {
       ok: false,
       provider: "brevo",
       statusCode: response.statusCode,
+      reason,
       unverifiedSender: isUnverifiedSender,
+      ipBlocked: isIpBlocked,
+      authError: isAuthError,
       senderEmail: sender.email,
       error: msg,
     };
   } catch (err) {
-    console.error("[XPSBank Brevo Exception]", err.message);
-    return { ok: false, provider: "brevo", error: err.message };
+    const isTimeout = /timeout/i.test(err.message || "");
+    console.error(`[XPSBank Brevo Exception] reason=${isTimeout ? "timeout" : "network"}: ${err.message}`);
+    return { ok: false, provider: "brevo", reason: isTimeout ? "timeout" : "network", error: err.message };
   }
 }
 
@@ -288,57 +292,19 @@ async function sendEmail({ to, subject, html, text = "" }) {
     return { ok: false, skipped: true, error: "No recipient provided" };
   }
 
-  // Primary HTTP provider for single verified sender (e.g. Gmail on Render free tier): Brevo
   const brevoApiKey = process.env.BREVO_API_KEY ? process.env.BREVO_API_KEY.trim() : "";
-  if (brevoApiKey) {
-    return sendViaBrevo({ apiKey: brevoApiKey, recipients, subject, html, text });
+  if (!brevoApiKey) {
+    console.warn(`[XPSBank Email Fallback] BREVO_API_KEY is not configured. Skipped sending "${subject}" to ${recipients.join(", ")}`);
+    return {
+      ok: false,
+      provider: "brevo",
+      fallback: true,
+      reason: "missing_key",
+      error: "BREVO_API_KEY not configured",
+    };
   }
 
-  const client = getResendClient();
-  if (!client) {
-    console.warn(`[XPSBank Email Fallback] Neither BREVO_API_KEY nor RESEND_API_KEY is configured. Skipped sending "${subject}" to ${recipients.join(", ")}`);
-    return { ok: false, fallback: true, error: "No email provider API key configured" };
-  }
-
-  try {
-    const fromEmail = getFromEmail();
-    const result = await Promise.race([
-      client.emails.send({
-        from: fromEmail,
-        to: recipients,
-        subject,
-        html,
-        text: text || undefined,
-      }),
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("Email provider timeout")), 8000)
-      ),
-    ]);
-
-    if (result && result.error) {
-      const msg = result.error.message || "Resend delivery failed";
-      const match = msg.match(/your own email address \(([^)]+)\)/i);
-      const isTestingMode =
-        result.error.statusCode === 403 &&
-        (result.error.name === "validation_error" || /verify a domain|only send testing emails/i.test(msg));
-      if (isTestingMode) {
-        console.warn(`[XPSBank Email Notice] Resend testing mode (from: ${fromEmail}) only permits sending to ${match ? match[1] : "your Resend account email"}. Verify a domain at resend.com/domains and set RESEND_FROM_EMAIL on Render to email "${recipients.join(", ")}".`);
-        return {
-          ok: false,
-          provider: "resend",
-          unverifiedDomain: true,
-          allowedTestEmail: match ? match[1] : null,
-          error: msg,
-        };
-      }
-      console.error(`[XPSBank Email Error] status=${result.error.statusCode || "n/a"} name=${result.error.name || "error"} from=${fromEmail}: ${msg}`);
-      return { ok: false, provider: "resend", statusCode: result.error.statusCode || null, error: msg };
-    }
-    return { ok: true, provider: "resend", id: result?.data?.id || null };
-  } catch (err) {
-    console.error("[XPSBank Email Exception]", err.message);
-    return { ok: false, provider: "resend", error: err.message };
-  }
+  return sendViaBrevo({ apiKey: brevoApiKey, recipients, subject, html, text });
 }
 
 const EmailObj = {
@@ -401,18 +367,51 @@ EmailObj.adminRegistrationMessage = (firstName, lastName, email, accountNumber) 
     ],
   });
 
-EmailObj.depositMessage = (firstName, lastName, depositAmount, method = "Crypto", reference = "") =>
+EmailObj.depositMessage = (firstName, lastName, depositAmount, method = "Bank Transfer", reference = "") =>
   renderEmailLayout({
-    preheader: `Deposit request of $${Number(depositAmount).toLocaleString()} received.`,
-    badge: "DEPOSIT RECEIVED",
+    preheader: `Deposit request of $${Number(depositAmount).toLocaleString()} is pending approval.`,
+    badge: "DEPOSIT PENDING",
     title: "Deposit Request Submitted",
     greeting: `Hello ${firstName} ${lastName},`,
-    bodyHtml: `<p style="margin:0 0 12px;">We have received your funding submission. Once network confirmation and review are complete, your balance will update automatically.</p>`,
+    bodyHtml: `<p style="margin:0 0 12px;">We have received your deposit request. It is currently <strong>pending admin approval</strong>. You will receive another email once it is approved or declined.</p>`,
     details: [
       { label: "Reference", value: reference || "Pending Assignment" },
-      { label: "Amount", value: `$${Number(depositAmount).toLocaleString()}` },
+      { label: "Amount", value: `$${Number(depositAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
       { label: "Method", value: method },
-      { label: "Status", value: "Pending Verification" },
+      { label: "Status", value: "Pending Approval" },
+      { label: "Date", value: new Date().toUTCString() },
+    ],
+  });
+
+EmailObj.depositApprovedMessage = (firstName, lastName, depositAmount, method = "Bank Transfer", reference = "", balanceAfter = null) =>
+  renderEmailLayout({
+    preheader: `Your deposit of $${Number(depositAmount).toLocaleString()} has been approved and credited.`,
+    badge: "DEPOSIT APPROVED",
+    title: "Deposit Approved & Credited",
+    greeting: `Hello ${firstName} ${lastName},`,
+    bodyHtml: `<p style="margin:0 0 12px;">Great news! Your deposit request has been <strong>approved</strong> and the funds have been credited to your ${BRAND_NAME} balance.</p>`,
+    details: [
+      { label: "Reference", value: reference || "N/A" },
+      { label: "Amount Credited", value: `$${Number(depositAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+      { label: "Method", value: method },
+      { label: "Available Balance", value: balanceAfter !== null && balanceAfter !== undefined ? `$${Number(balanceAfter).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null },
+      { label: "Status", value: "Approved" },
+      { label: "Date", value: new Date().toUTCString() },
+    ],
+  });
+
+EmailObj.depositDeclinedMessage = (firstName, lastName, depositAmount, method = "Bank Transfer", reference = "") =>
+  renderEmailLayout({
+    preheader: `Update on your deposit request of $${Number(depositAmount).toLocaleString()}.`,
+    badge: "DEPOSIT DECLINED",
+    title: "Deposit Request Declined",
+    greeting: `Hello ${firstName} ${lastName},`,
+    bodyHtml: `<p style="margin:0 0 12px;">We were unable to approve your recent deposit request and it has been marked as <strong>declined</strong>. No funds were added to your balance. Please review your transfer details or contact support if you believe this is an error.</p>`,
+    details: [
+      { label: "Reference", value: reference || "N/A" },
+      { label: "Amount", value: `$${Number(depositAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+      { label: "Method", value: method },
+      { label: "Status", value: "Declined" },
       { label: "Date", value: new Date().toUTCString() },
     ],
   });
@@ -421,15 +420,16 @@ EmailObj.adminDepositMessage = (firstName, lastName, email, hash, method, deposi
   renderEmailLayout({
     preheader: `New deposit request of $${depositAmount} from ${firstName} ${lastName}`,
     badge: "ADMIN DEPOSIT ALERT",
-    title: "New Deposit Verification Request",
+    title: "New Deposit Approval Request",
     greeting: "Hello Admin,",
-    bodyHtml: `<p style="margin:0 0 12px;">${escapeHtml(firstName)} ${escapeHtml(lastName)} submitted a deposit request for verification in AdminBro.</p>`,
+    bodyHtml: `<p style="margin:0 0 12px;">${escapeHtml(firstName)} ${escapeHtml(lastName)} submitted a deposit request awaiting your approval in AdminBro. Set status to <strong>Approved</strong> or <strong>Declined</strong>.</p>`,
     details: [
       { label: "Reference", value: reference },
       { label: "Customer", value: `${firstName} ${lastName} (${email})` },
-      { label: "Amount", value: `$${Number(depositAmount).toLocaleString()}` },
+      { label: "Amount", value: `$${Number(depositAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
       { label: "Method", value: method },
       { label: "Tx Hash / Reference", value: hash },
+      { label: "Status", value: "Pending" },
     ],
   });
 
@@ -465,7 +465,7 @@ EmailObj.transferMessage = (
       { label: "Routing Number", value: routingNumber },
       { label: "Narration", value: narration || "Transfer" },
       { label: "Available Balance", value: balanceAfter !== null ? `$${Number(balanceAfter).toLocaleString()}` : null },
-      { label: "Status", value: "Completed" },
+      { label: "Status", value: "Successful" },
       { label: "Timestamp", value: new Date().toUTCString() },
     ],
   });
@@ -515,7 +515,7 @@ EmailObj.withdrawalMessage = (fullName, amount, method = "Bank", destination = "
       { label: "Method", value: method },
       { label: "Destination", value: destination },
       { label: "Balance After", value: balanceAfter !== null ? `$${Number(balanceAfter).toLocaleString()}` : null },
-      { label: "Status", value: "Completed" },
+      { label: "Status", value: "Successful" },
       { label: "Timestamp", value: new Date().toUTCString() },
     ],
   });
@@ -572,7 +572,7 @@ EmailObj.loanRequestMessage = (firstName, amount, narration, receiver, reference
       { label: "Amount Requested", value: `$${Number(amount).toLocaleString()}` },
       { label: "Assigned Desk", value: receiver || "XPSBank Underwriting" },
       { label: "Purpose", value: narration },
-      { label: "Status", value: "Processing" },
+      { label: "Status", value: "Pending" },
     ],
   });
 

@@ -34,7 +34,7 @@
   <aside id="xps-sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 shrink-0 border-r border-[var(--xps-border)] xps-surface flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0">
     <div class="p-5 overflow-y-auto">
       <div class="flex items-center justify-between mb-7">
-        <a href="/" class="flex items-center gap-2.5 font-extrabold text-xl tracking-tight">
+        <a href="/" class="flex items-center gap-2.5 font-extrabold text-xl tracking-tight notranslate" translate="no">
           <span class="w-9 h-9 rounded-xl bg-mint-500 text-obsidian-900 flex items-center justify-center font-black">X</span>
           <span>XPS<span class="text-mint-500">Bank</span></span>
         </a>
@@ -97,7 +97,7 @@
         </button>
         <div>
           <p class="text-xs font-semibold uppercase tracking-wider xps-muted">XPSBank Digital</p>
-          <p class="text-sm sm:text-base font-bold leading-tight">
+          <p class="text-sm sm:text-base font-bold leading-tight notranslate" translate="no">
             <%= currentUser.firstName %> <%= currentUser.lastName %>
             <span class="hidden sm:inline font-mono text-xs font-medium xps-muted ml-2">#<%= currentUser.accountNumber %></span>
           </p>
