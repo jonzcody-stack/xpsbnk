@@ -60,8 +60,8 @@
         <p id="wdb-amt-err" class="xps-error-msg">Enter an amount less than or equal to your available balance.</p>
         <p data-balance-hint="amount" class="text-xs mt-1 font-mono xps-muted"></p>
       </div>
-      <button type="submit" <%= !currentUser.isVerified ? 'disabled' : '' %> data-loading-text="Processing Withdrawal..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base <%= !currentUser.isVerified ? 'opacity-50 cursor-not-allowed' : 'xps-btn-scale' %>">
-        <%= !currentUser.isVerified ? 'Verify Email to Unlock Withdrawals' : 'Complete Bank Withdrawal' %>
+      <button type="submit" <%= !currentUser.isVerified ? 'disabled' : '' %> data-loading-text="Submitting Request..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base <%= !currentUser.isVerified ? 'opacity-50 cursor-not-allowed' : 'xps-btn-scale' %>">
+        <%= !currentUser.isVerified ? 'Verify Email to Unlock Withdrawals' : 'Submit Bank Withdrawal Request' %>
       </button>
     </form>
   </div>

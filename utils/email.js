@@ -578,34 +578,70 @@ EmailObj.adminTransferMessage = (
 
 EmailObj.withdrawalMessage = (fullName, amount, method = "Bank", destination = "", reference = "", balanceAfter = null) =>
   renderEmailLayout({
-    preheader: `Withdrawal of $${Number(amount).toLocaleString()} processed.`,
-    badge: "WITHDRAWAL RECEIPT",
-    title: "Withdrawal Processed",
+    preheader: `Withdrawal request of $${Number(amount).toLocaleString()} is pending approval.`,
+    badge: "WITHDRAWAL PENDING",
+    title: "Withdrawal Request Submitted",
     greeting: `Hello ${fullName},`,
-    bodyHtml: `<p style="margin:0 0 12px;">Your withdrawal request has been completed from your ${BRAND_NAME} account.</p>`,
+    bodyHtml: `<p style="margin:0 0 12px;">We have received your withdrawal request from your ${BRAND_NAME} account. It is currently <strong>pending admin approval</strong>. You will receive another email once it is approved or declined.</p>`,
     details: [
       { label: "Reference", value: reference },
-      { label: "Amount", value: `$${Number(amount).toLocaleString()}` },
+      { label: "Amount", value: `$${Number(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
       { label: "Method", value: method },
       { label: "Destination", value: destination },
-      { label: "Balance After", value: balanceAfter !== null ? `$${Number(balanceAfter).toLocaleString()}` : null },
-      { label: "Status", value: "Successful" },
+      { label: "Current Balance", value: balanceAfter !== null && balanceAfter !== undefined ? `$${Number(balanceAfter).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null },
+      { label: "Status", value: "Pending Approval" },
+      { label: "Timestamp", value: new Date().toUTCString() },
+    ],
+  });
+
+EmailObj.withdrawalApprovedMessage = (fullName, amount, method = "Bank", destination = "", reference = "", balanceAfter = null) =>
+  renderEmailLayout({
+    preheader: `Your withdrawal of $${Number(amount).toLocaleString()} has been approved.`,
+    badge: "WITHDRAWAL APPROVED",
+    title: "Withdrawal Approved & Processed",
+    greeting: `Hello ${fullName},`,
+    bodyHtml: `<p style="margin:0 0 12px;">Your withdrawal request has been <strong>approved</strong> and processed from your ${BRAND_NAME} account.</p>`,
+    details: [
+      { label: "Reference", value: reference },
+      { label: "Amount", value: `$${Number(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+      { label: "Method", value: method },
+      { label: "Destination", value: destination },
+      { label: "Available Balance", value: balanceAfter !== null && balanceAfter !== undefined ? `$${Number(balanceAfter).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null },
+      { label: "Status", value: "Approved" },
+      { label: "Timestamp", value: new Date().toUTCString() },
+    ],
+  });
+
+EmailObj.withdrawalDeclinedMessage = (fullName, amount, method = "Bank", destination = "", reference = "") =>
+  renderEmailLayout({
+    preheader: `Update on your withdrawal request of $${Number(amount).toLocaleString()}.`,
+    badge: "WITHDRAWAL DECLINED",
+    title: "Withdrawal Request Declined",
+    greeting: `Hello ${fullName},`,
+    bodyHtml: `<p style="margin:0 0 12px;">We were unable to approve your recent withdrawal request and it has been marked as <strong>declined</strong>. No funds were deducted from your balance. Please review your details or contact support if you have questions.</p>`,
+    details: [
+      { label: "Reference", value: reference },
+      { label: "Amount", value: `$${Number(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+      { label: "Method", value: method },
+      { label: "Destination", value: destination },
+      { label: "Status", value: "Declined" },
       { label: "Timestamp", value: new Date().toUTCString() },
     ],
   });
 
 EmailObj.withdrawalMessageAdmin = (fullName, email, amount, method = "Bank", destination = "", reference = "") =>
   renderEmailLayout({
-    preheader: `Withdrawal of $${amount} by ${fullName}`,
+    preheader: `Pending withdrawal of $${amount} by ${fullName}`,
     badge: "ADMIN WITHDRAWAL ALERT",
-    title: "Customer Withdrawal Completed",
+    title: "New Withdrawal Approval Request",
     greeting: "Hello Admin,",
-    bodyHtml: `<p style="margin:0 0 12px;">${escapeHtml(fullName)} (${escapeHtml(email)}) completed a withdrawal.</p>`,
+    bodyHtml: `<p style="margin:0 0 12px;">${escapeHtml(fullName)} (${escapeHtml(email)}) submitted a withdrawal request awaiting your approval in AdminBro. Set status to <strong>Approved</strong> or <strong>Declined</strong>.</p>`,
     details: [
       { label: "Reference", value: reference },
-      { label: "Amount", value: `$${Number(amount).toLocaleString()}` },
+      { label: "Amount", value: `$${Number(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
       { label: "Method", value: method },
       { label: "Destination", value: destination },
+      { label: "Status", value: "Pending" },
     ],
   });
 

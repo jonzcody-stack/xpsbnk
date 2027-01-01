@@ -64,8 +64,8 @@
         <input id="walletAddress" name="walletAddress" type="text" required minlength="10" placeholder="Enter wallet address" class="xps-input font-mono" />
       </div>
 
-      <button type="submit" <%= !currentUser.isVerified ? 'disabled' : '' %> data-loading-text="Processing Withdrawal..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base <%= !currentUser.isVerified ? 'opacity-50 cursor-not-allowed' : 'xps-btn-scale' %>">
-        <%= !currentUser.isVerified ? 'Verify Email to Unlock Withdrawals' : 'Complete Crypto Withdrawal' %>
+      <button type="submit" <%= !currentUser.isVerified ? 'disabled' : '' %> data-loading-text="Submitting Request..." class="w-full py-3.5 rounded-full bg-mint-500 text-obsidian-900 font-bold text-base <%= !currentUser.isVerified ? 'opacity-50 cursor-not-allowed' : 'xps-btn-scale' %>">
+        <%= !currentUser.isVerified ? 'Verify Email to Unlock Withdrawals' : 'Submit Crypto Withdrawal Request' %>
       </button>
     </form>
   </div>

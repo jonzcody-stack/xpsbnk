@@ -71,8 +71,6 @@ exports.CryptoWithdrawalLogic = async (req, res) => {
 
     const reference = generateReference("WDR");
     const now = new Date();
-    user.balance = Number((user.balance - amount).toFixed(2));
-    user.totalWithdrawn = Number((user.totalWithdrawn + amount).toFixed(2));
 
     user.withdrawals.push({
       reference,
@@ -81,7 +79,7 @@ exports.CryptoWithdrawalLogic = async (req, res) => {
       date: now,
       method: wallet.toUpperCase(),
       destination: walletAddress,
-      status: "approved",
+      status: "pending",
     });
 
     user.transactions.push({
@@ -92,17 +90,24 @@ exports.CryptoWithdrawalLogic = async (req, res) => {
       type: "withdrawal",
       category: "Crypto Withdrawal",
       channel: wallet.toUpperCase(),
-      status: "successful",
+      status: "pending",
       description: `${wallet.toUpperCase()} withdrawal to ${walletAddress.slice(0, 12)}...`,
       recipientAccount: walletAddress,
       recipientBank: wallet.toUpperCase(),
+    });
+
+    user.notifications.unshift({
+      title: "Withdrawal Request Submitted",
+      description: `Your ${wallet.toUpperCase()} withdrawal of $${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${reference}) is pending admin approval.`,
+      date: now,
+      status: "pending",
     });
 
     await user.save();
 
     await sendEmail({
       to: user.email,
-      subject: `XPSBank — Crypto Withdrawal Completed ($${amount.toLocaleString()})`,
+      subject: `XPSBank — Crypto Withdrawal Pending Approval ($${amount.toLocaleString()})`,
       html: withdrawalMessage(
         user.fullName || user.firstName,
         amount,
@@ -115,7 +120,7 @@ exports.CryptoWithdrawalLogic = async (req, res) => {
 
     await sendEmail({
       to: SUPPORT_EMAIL,
-      subject: `XPSBank Admin — Crypto Withdrawal (${reference})`,
+      subject: `XPSBank Admin — Pending Crypto Withdrawal (${reference})`,
       html: withdrawalMessageAdmin(
         user.fullName || user.firstName,
         user.email,
@@ -128,7 +133,7 @@ exports.CryptoWithdrawalLogic = async (req, res) => {
 
     req.flash(
       "success",
-      `Crypto withdrawal of $${amount.toLocaleString()} (${wallet.toUpperCase()}) completed (Ref: ${reference}).`
+      `Crypto withdrawal request of $${amount.toLocaleString()} (${wallet.toUpperCase()}) submitted (Ref: ${reference}). Status is Pending until approved by an administrator.`
     );
     return res.redirect("/account/history");
   } catch (err) {
@@ -178,8 +183,6 @@ exports.BankWithdrawalLogic = async (req, res) => {
 
     const reference = generateReference("WDB");
     const now = new Date();
-    user.balance = Number((user.balance - amount).toFixed(2));
-    user.totalWithdrawn = Number((user.totalWithdrawn + amount).toFixed(2));
 
     user.withdrawals.push({
       reference,
@@ -191,7 +194,7 @@ exports.BankWithdrawalLogic = async (req, res) => {
       bankName,
       accountNumber,
       routingNumber,
-      status: "approved",
+      status: "pending",
     });
 
     user.transactions.push({
@@ -202,18 +205,25 @@ exports.BankWithdrawalLogic = async (req, res) => {
       type: "withdrawal",
       category: "Bank Withdrawal",
       channel: "ACH Bank Withdrawal",
-      status: "successful",
+      status: "pending",
       description: `Bank withdrawal to ${bankName} (${accountNumber})`,
       recipientBank: bankName,
       recipientAccount: accountNumber,
       routingNumber,
     });
 
+    user.notifications.unshift({
+      title: "Withdrawal Request Submitted",
+      description: `Your bank withdrawal of $${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} to ${bankName} (${reference}) is pending admin approval.`,
+      date: now,
+      status: "pending",
+    });
+
     await user.save();
 
     await sendEmail({
       to: user.email,
-      subject: `XPSBank — Bank Withdrawal Completed ($${amount.toLocaleString()})`,
+      subject: `XPSBank — Bank Withdrawal Pending Approval ($${amount.toLocaleString()})`,
       html: withdrawalMessage(
         user.fullName || user.firstName,
         amount,
@@ -226,7 +236,7 @@ exports.BankWithdrawalLogic = async (req, res) => {
 
     await sendEmail({
       to: SUPPORT_EMAIL,
-      subject: `XPSBank Admin — Bank Withdrawal (${reference})`,
+      subject: `XPSBank Admin — Pending Bank Withdrawal (${reference})`,
       html: withdrawalMessageAdmin(
         user.fullName || user.firstName,
         user.email,
@@ -239,7 +249,7 @@ exports.BankWithdrawalLogic = async (req, res) => {
 
     req.flash(
       "success",
-      `Bank withdrawal of $${amount.toLocaleString()} to ${bankName} completed (Ref: ${reference}).`
+      `Bank withdrawal request of $${amount.toLocaleString()} to ${bankName} submitted (Ref: ${reference}). Status is Pending until approved by an administrator.`
     );
     return res.redirect("/account/history");
   } catch (err) {

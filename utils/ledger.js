@@ -211,6 +211,8 @@ function reconcileUserLedger(user, options = {}) {
   let approvedDeltaForDashboard = 0;
   const newlyApprovedDeposits = [];
   const newlyDeclinedDeposits = [];
+  const newlyApprovedWithdrawals = [];
+  const newlyDeclinedWithdrawals = [];
 
   const prevDeposits = prevUser && Array.isArray(prevUser.deposits) ? prevUser.deposits : [];
   const prevWithdrawals = prevUser && Array.isArray(prevUser.withdrawals) ? prevUser.withdrawals : [];
@@ -558,6 +560,7 @@ function reconcileUserLedger(user, options = {}) {
         return;
       }
       const prevTxn = prevTxnByRef.get(ref);
+      const prevWdStatus = prevWd ? normalizeRequestStatus(prevWd.status) : null;
       const wdChanged =
         !prevWd ||
         round2(wd.amount) !== round2(prevWd.amount) ||
@@ -596,6 +599,40 @@ function reconcileUserLedger(user, options = {}) {
         }
         if (toIsoDate(wd.date) !== toIsoDate(txn.date)) {
           wd.date = new Date(txn.date);
+          changed = true;
+        }
+      }
+
+      // Track transitions to approved / declined for notifications and emails
+      if (prevWd && prevWdStatus !== wd.status) {
+        const dest = wd.destination || [wd.bankName, wd.accountNumber].filter(Boolean).join(" • ");
+        if (wd.status === "approved") {
+          newlyApprovedWithdrawals.push({
+            reference: ref,
+            amount: round2(wd.amount),
+            method: wd.method || "Bank Withdrawal",
+            destination: dest,
+          });
+          user.notifications.unshift({
+            title: "Withdrawal Approved",
+            description: `Your withdrawal of $${wd.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${ref}) has been approved and processed.`,
+            date: new Date(),
+            status: "pending",
+          });
+          changed = true;
+        } else if (wd.status === "declined") {
+          newlyDeclinedWithdrawals.push({
+            reference: ref,
+            amount: round2(wd.amount),
+            method: wd.method || "Bank Withdrawal",
+            destination: dest,
+          });
+          user.notifications.unshift({
+            title: "Withdrawal Declined",
+            description: `Your withdrawal request of $${wd.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${ref}) was declined. No funds were deducted.`,
+            date: new Date(),
+            status: "pending",
+          });
           changed = true;
         }
       }
@@ -752,6 +789,8 @@ function reconcileUserLedger(user, options = {}) {
     openingBalance,
     newlyApprovedDeposits,
     newlyDeclinedDeposits,
+    newlyApprovedWithdrawals,
+    newlyDeclinedWithdrawals,
   };
 }
 

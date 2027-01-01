@@ -32,6 +32,8 @@ const {
   sendEmail,
   depositApprovedMessage,
   depositDeclinedMessage,
+  withdrawalApprovedMessage,
+  withdrawalDeclinedMessage,
 } = require("./utils/email");
 const {
   ensureUserRoutingNumbers,
@@ -95,7 +97,7 @@ const AdminBroOptions = {
             },
           },
           withdrawals: {
-            description: "Collapsible withdrawal records. Changes sync bidirectionally with Transactions and recalculate Balance & Total Withdrawn.",
+            description: "All withdrawals start as Pending until approved or declined here. Approving deducts Balance & adds to Total Withdrawn, and emails the user.",
             components: {
               edit: collapsibleArrayComponent,
               show: collapsibleArrayComponent,
@@ -360,6 +362,40 @@ const AdminBroOptions = {
                             dep.reference
                           ),
                         }).catch((emailErr) => console.error("[Deposit Declined Email Error]", emailErr));
+                      }
+                    }
+
+                    // Send withdrawal approval / decline emails on status transitions
+                    if (ledgerResult.newlyApprovedWithdrawals && ledgerResult.newlyApprovedWithdrawals.length) {
+                      for (const wd of ledgerResult.newlyApprovedWithdrawals) {
+                        sendEmail({
+                          to: user.email,
+                          subject: `XPSBank — Withdrawal Approved ($${Number(wd.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`,
+                          html: withdrawalApprovedMessage(
+                            user.fullName || user.firstName,
+                            wd.amount,
+                            wd.method,
+                            wd.destination,
+                            wd.reference,
+                            user.balance
+                          ),
+                        }).catch((emailErr) => console.error("[Withdrawal Approved Email Error]", emailErr));
+                      }
+                    }
+
+                    if (ledgerResult.newlyDeclinedWithdrawals && ledgerResult.newlyDeclinedWithdrawals.length) {
+                      for (const wd of ledgerResult.newlyDeclinedWithdrawals) {
+                        sendEmail({
+                          to: user.email,
+                          subject: `XPSBank — Withdrawal Declined (${wd.reference})`,
+                          html: withdrawalDeclinedMessage(
+                            user.fullName || user.firstName,
+                            wd.amount,
+                            wd.method,
+                            wd.destination,
+                            wd.reference
+                          ),
+                        }).catch((emailErr) => console.error("[Withdrawal Declined Email Error]", emailErr));
                       }
                     }
 
