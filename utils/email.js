@@ -1,8 +1,7 @@
 const https = require("https");
 
 const BRAND_NAME = "XPSBank";
-const BRAND_DOMAIN = "xpsbank.com";
-const SUPPORT_EMAIL = process.env.ADMIN_EMAIL || "support@xpsbank.com";
+const SUPPORT_EMAIL = process.env.ADMIN_EMAIL ? process.env.ADMIN_EMAIL.trim() : "xpsbnk@gmail.com";
 
 function parseSender(raw, defaultName = BRAND_NAME) {
   if (!raw || typeof raw !== "string") return null;
@@ -30,9 +29,20 @@ function stripHtmlToText(html = "") {
   return String(html || "")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<a\s+[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) => {
+      const cleanLabel = String(label || "").replace(/<[^>]+>/g, "").trim();
+      const cleanHref = String(href || "").replace(/&amp;/g, "&").trim();
+      if (!cleanHref) return cleanLabel;
+      if (!cleanLabel || cleanLabel === cleanHref || cleanHref.startsWith("mailto:")) {
+        return cleanHref.replace(/^mailto:/i, "");
+      }
+      return `${cleanLabel}: ${cleanHref}`;
+    })
     .replace(/<\/(p|div|tr|h[1-6]|li)>/gi, "\n")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
+    .replace(/&copy;/g, "©")
+    .replace(/&bull;/g, "•")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
@@ -210,16 +220,24 @@ function escapeHtml(value) {
 }
 
 function getBaseUrl(req) {
-  if (req && req.headers && req.headers.host) {
-    const proto = req.headers["x-forwarded-proto"] || req.protocol || "http";
-    return `${proto}://${req.headers.host}`;
+  if (process.env.APP_URL && process.env.APP_URL.trim()) {
+    return process.env.APP_URL.trim().replace(/\/+$/, "");
   }
-  return process.env.APP_URL || "http://localhost:8080";
+  if (req && req.headers && req.headers.host) {
+    const rawHost = String(req.headers["x-forwarded-host"] || req.headers.host).split(",")[0].trim();
+    const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(rawHost);
+    const rawProto = req.headers["x-forwarded-proto"]
+      ? String(req.headers["x-forwarded-proto"]).split(",")[0].trim().toLowerCase()
+      : "";
+    const proto = isLocal ? (rawProto || req.protocol || "http") : "https";
+    return `${proto}://${rawHost}`.replace(/\/+$/, "");
+  }
+  return "https://xpsbnk.onrender.com";
 }
 
 function renderEmailLayout({
   preheader = "",
-  badge = "ACCOUNT NOTIFICATION",
+  badge = "NOTIFICATION",
   title = BRAND_NAME,
   greeting = "Hello,",
   bodyHtml = "",
@@ -227,32 +245,37 @@ function renderEmailLayout({
   ctaLabel = "",
   ctaUrl = "",
   highlightBox = "",
-  securityNote = "Never share your password, 4-digit PIN, or one-time passcode with anyone. XPSBank staff will never ask for your credentials.",
+  securityNote = "If you did not request this email, you can safely ignore it. Never share your password, PIN, or one-time code with anyone.",
 }) {
   const detailRows = (details || [])
     .filter((d) => d && d.label && d.value !== undefined && d.value !== null && d.value !== "")
     .map(
       (d) => `
       <tr>
-        <td style="padding:10px 0;border-bottom:1px solid #1E2330;color:#94A3B8;font-size:13px;font-weight:500;">${escapeHtml(d.label)}</td>
-        <td style="padding:10px 0;border-bottom:1px solid #1E2330;color:#F8FAFC;font-size:13px;font-weight:600;text-align:right;font-family:'SFMono-Regular',Consolas,monospace;">${escapeHtml(d.value)}</td>
+        <td style="padding:10px 0;border-bottom:1px solid #E2E8F0;color:#64748B;font-size:13px;font-weight:500;">${escapeHtml(d.label)}</td>
+        <td style="padding:10px 0;border-bottom:1px solid #E2E8F0;color:#0F172A;font-size:13px;font-weight:600;text-align:right;font-family:'SFMono-Regular',Consolas,monospace;">${escapeHtml(d.value)}</td>
       </tr>`
     )
     .join("");
 
   const detailsBlock = detailRows
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;background-color:#0F1218;border:1px solid #1E2330;border-radius:12px;padding:6px 18px;">
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:4px 16px;">
         <tbody>${detailRows}</tbody>
       </table>`
     : "";
 
+  const safeCtaUrl = ctaUrl ? String(ctaUrl).trim() : "";
   const ctaBlock =
-    ctaLabel && ctaUrl
-      ? `<div style="margin:28px 0 12px;">
-          <a href="${escapeHtml(ctaUrl)}" style="display:inline-block;background-color:#4BF2A1;color:#0A0B0D;font-weight:700;font-size:14px;text-decoration:none;padding:14px 28px;border-radius:999px;letter-spacing:0.01em;">
+    ctaLabel && safeCtaUrl
+      ? `<div style="margin:24px 0 18px;">
+          <a href="${escapeHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background-color:#10B981;color:#FFFFFF;font-weight:700;font-size:14px;text-decoration:none;padding:13px 26px;border-radius:8px;">
             ${escapeHtml(ctaLabel)}
           </a>
-        </div>`
+        </div>
+        <p style="margin:0 0 8px;color:#64748B;font-size:12px;line-height:1.5;">
+          If the button does not work, copy and paste this link into your browser:<br />
+          <a href="${escapeHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer" style="color:#059669;word-break:break-all;">${escapeHtml(safeCtaUrl)}</a>
+        </p>`
       : "";
 
   return `<!DOCTYPE html>
@@ -262,23 +285,21 @@ function renderEmailLayout({
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(title)} - ${BRAND_NAME}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#07080B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#E2E8F0;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#07080B;padding:32px 16px;">
+<body style="margin:0;padding:0;background-color:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1E293B;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F1F5F9;padding:28px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#11131A;border:1px solid #1F2430;border-radius:20px;overflow:hidden;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;">
           <!-- Header -->
           <tr>
-            <td style="background-color:#0A0B0D;padding:26px 32px;border-bottom:1px solid #1E2330;">
+            <td style="background-color:#0F172A;padding:20px 28px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
                   <td>
-                    <span style="display:inline-block;width:10px;height:10px;border-radius:999px;background-color:#4BF2A1;margin-right:8px;vertical-align:middle;"></span>
-                    <span style="color:#FFFFFF;font-size:20px;font-weight:800;letter-spacing:-0.03em;vertical-align:middle;">XPS<span style="color:#4BF2A1;">Bank</span></span>
+                    <span style="color:#FFFFFF;font-size:19px;font-weight:800;letter-spacing:-0.02em;">XPS<span style="color:#4BF2A1;">Bank</span></span>
                   </td>
                   <td align="right">
-                    <span style="display:inline-block;background-color:rgba(75,242,161,0.12);color:#4BF2A1;border:1px solid rgba(75,242,161,0.3);font-size:11px;font-weight:700;padding:5px 11px;border-radius:999px;letter-spacing:0.06em;">
+                    <span style="display:inline-block;color:#4BF2A1;font-size:11px;font-weight:700;letter-spacing:0.05em;">
                       ${escapeHtml(badge)}
                     </span>
                   </td>
@@ -289,38 +310,33 @@ function renderEmailLayout({
 
           <!-- Body -->
           <tr>
-            <td style="padding:32px;">
-              <h1 style="margin:0 0 12px;color:#FFFFFF;font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;">
+            <td style="padding:28px;">
+              <h1 style="margin:0 0 12px;color:#0F172A;font-size:22px;line-height:1.3;font-weight:700;">
                 ${escapeHtml(title)}
               </h1>
-              <p style="margin:0 0 16px;color:#CBD5E1;font-size:15px;line-height:1.6;">
+              <p style="margin:0 0 14px;color:#334155;font-size:15px;line-height:1.6;">
                 ${escapeHtml(greeting)}
               </p>
-              <div style="color:#CBD5E1;font-size:15px;line-height:1.65;">
+              <div style="color:#334155;font-size:15px;line-height:1.6;">
                 ${bodyHtml}
               </div>
               ${highlightBox}
               ${detailsBlock}
               ${ctaBlock}
-              <div style="margin-top:28px;padding:14px 16px;background-color:#0D1017;border-left:3px solid #4BF2A1;border-radius:8px;">
-                <p style="margin:0;color:#94A3B8;font-size:12px;line-height:1.55;">
-                  <strong style="color:#E2E8F0;">Security Reminder:</strong> ${escapeHtml(securityNote)}
-                </p>
-              </div>
+              <p style="margin:22px 0 0;padding-top:16px;border-top:1px solid #E2E8F0;color:#64748B;font-size:12px;line-height:1.5;">
+                ${escapeHtml(securityNote)}
+              </p>
             </td>
           </tr>
 
           <!-- Footer -->
           <tr>
-            <td style="background-color:#0A0B0D;padding:24px 32px;border-top:1px solid #1E2330;text-align:center;">
-              <p style="margin:0 0 8px;color:#E2E8F0;font-size:13px;font-weight:600;">
-                ${BRAND_NAME} Digital Banking &bull; Simple &bull; Secure &bull; Borderless
+            <td style="background-color:#F8FAFC;padding:18px 28px;border-top:1px solid #E2E8F0;text-align:center;">
+              <p style="margin:0 0 4px;color:#64748B;font-size:12px;">
+                Questions? Reply to this email or contact <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}" style="color:#059669;text-decoration:none;">${escapeHtml(SUPPORT_EMAIL)}</a>
               </p>
-              <p style="margin:0 0 10px;color:#64748B;font-size:12px;">
-                Need assistance? Contact <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}" style="color:#4BF2A1;text-decoration:none;">${escapeHtml(SUPPORT_EMAIL)}</a>
-              </p>
-              <p style="margin:0;color:#475569;font-size:11px;">
-                &copy; ${new Date().getFullYear()} ${BRAND_NAME}. All rights reserved. (${BRAND_DOMAIN})
+              <p style="margin:0;color:#94A3B8;font-size:11px;">
+                &copy; ${new Date().getFullYear()} ${BRAND_NAME}. All rights reserved.
               </p>
             </td>
           </tr>
@@ -370,31 +386,35 @@ const EmailObj = {
 };
 
 EmailObj.verificationMessage = (hostOrReq, emailToken, firstName = "Customer") => {
-  const baseUrl = typeof hostOrReq === "string" ? `http://${hostOrReq}` : getBaseUrl(hostOrReq);
-  const verifyUrl = `${baseUrl}/verify-email/?token=${encodeURIComponent(emailToken)}`;
+  const baseUrl = typeof hostOrReq === "string"
+    ? (hostOrReq.startsWith("http") ? hostOrReq.replace(/\/+$/, "") : `https://${hostOrReq.replace(/\/+$/, "")}`)
+    : getBaseUrl(hostOrReq);
+  const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(emailToken)}`;
   return renderEmailLayout({
-    preheader: "Verify your XPSBank email address to unlock all banking features.",
+    preheader: "Confirm your XPSBank email address.",
     badge: "EMAIL VERIFICATION",
-    title: "Verify your email address",
+    title: "Confirm your email address",
     greeting: `Hi ${firstName},`,
-    bodyHtml: `<p style="margin:0 0 12px;">Welcome to <strong>${BRAND_NAME}</strong>. Confirm your email address to activate full access to transfers, virtual cards, and account controls.</p>`,
+    bodyHtml: `<p style="margin:0 0 12px;">Welcome to <strong>${BRAND_NAME}</strong>. Click the button below to confirm your email address and activate full access to your account.</p>`,
     ctaLabel: "Verify Email Address",
     ctaUrl: verifyUrl,
   });
 };
 
 EmailObj.registrationMessage = (firstName, accountNumber, hostOrReq, emailToken) => {
-  const baseUrl = typeof hostOrReq === "string" ? `http://${hostOrReq}` : getBaseUrl(hostOrReq);
-  const verifyUrl = emailToken ? `${baseUrl}/verify-email/?token=${encodeURIComponent(emailToken)}` : `${baseUrl}/u/signin`;
+  const baseUrl = typeof hostOrReq === "string"
+    ? (hostOrReq.startsWith("http") ? hostOrReq.replace(/\/+$/, "") : `https://${hostOrReq.replace(/\/+$/, "")}`)
+    : getBaseUrl(hostOrReq);
+  const verifyUrl = emailToken ? `${baseUrl}/verify-email?token=${encodeURIComponent(emailToken)}` : `${baseUrl}/u/signin`;
   return renderEmailLayout({
     preheader: `Welcome to ${BRAND_NAME}! Your account number is ${accountNumber}.`,
-    badge: "WELCOME TO XPSBANK",
+    badge: "WELCOME",
     title: "Your XPSBank account is ready",
     greeting: `Welcome aboard, ${firstName}!`,
-    bodyHtml: `<p style="margin:0 0 12px;">Your new <strong>${BRAND_NAME}</strong> digital banking profile has been created. Keep your account number safe—you can sign in using either your Account Number or Email.</p>`,
-    highlightBox: `<div style="margin:20px 0;padding:18px;border-radius:14px;background-color:#0F1218;border:1px solid rgba(75,242,161,0.35);text-align:center;">
-      <div style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#94A3B8;margin-bottom:6px;">Your Account Number</div>
-      <div style="font-size:26px;font-weight:800;letter-spacing:0.12em;color:#4BF2A1;font-family:'SFMono-Regular',Consolas,monospace;">${escapeHtml(accountNumber)}</div>
+    bodyHtml: `<p style="margin:0 0 12px;">Your new <strong>${BRAND_NAME}</strong> profile has been created. You can sign in using either your Account Number or Email.</p>`,
+    highlightBox: `<div style="margin:20px 0;padding:16px;border-radius:10px;background-color:#F0FDF4;border:1px solid #BBF7D0;text-align:center;">
+      <div style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#15803D;margin-bottom:4px;">Your Account Number</div>
+      <div style="font-size:26px;font-weight:800;letter-spacing:0.12em;color:#0F172A;font-family:'SFMono-Regular',Consolas,monospace;">${escapeHtml(accountNumber)}</div>
     </div>`,
     details: [
       { label: "Account Holder", value: firstName },
@@ -704,9 +724,9 @@ EmailObj.otpMessage = (firstName, otp) =>
     title: "Transfer Authorization OTP",
     greeting: `Hello ${firstName},`,
     bodyHtml: `<p style="margin:0 0 12px;">Use the 6-digit one-time passcode below to authorize your transfer. It expires in 10 minutes.</p>`,
-    highlightBox: `<div style="margin:20px 0;padding:20px;border-radius:14px;background-color:#0F1218;border:1px solid rgba(75,242,161,0.35);text-align:center;">
-      <div style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#94A3B8;margin-bottom:8px;">One-Time Passcode</div>
-      <div style="font-size:34px;font-weight:800;letter-spacing:0.25em;color:#4BF2A1;font-family:'SFMono-Regular',Consolas,monospace;">${escapeHtml(otp)}</div>
+    highlightBox: `<div style="margin:20px 0;padding:18px;border-radius:10px;background-color:#F0FDF4;border:1px solid #BBF7D0;text-align:center;">
+      <div style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#15803D;margin-bottom:6px;">One-Time Passcode</div>
+      <div style="font-size:32px;font-weight:800;letter-spacing:0.25em;color:#0F172A;font-family:'SFMono-Regular',Consolas,monospace;">${escapeHtml(otp)}</div>
     </div>`,
   });
 

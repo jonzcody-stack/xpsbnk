@@ -15,6 +15,7 @@ router.get("/u/signup", Register.RenderSignUpForm);
 router.post("/u/signup", Register.RegistrationLogic);
 
 // EMAIL VERIFICATION ROUTE HANDLERS
+router.get("/verify-email", Register.VerifyEmail);
 router.get("/verify-email/", Register.VerifyEmail);
 router.post("/account/resend-verification", isLoggedIn, Register.ResendVerificationEmail);
 
